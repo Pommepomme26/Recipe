@@ -1063,6 +1063,38 @@ html[data-theme="dark"] video{filter:invert(1) hue-rotate(180deg);}
 .pick-row:disabled .pick-st{color:var(--pine);}
 #pickSearch{width:100%; box-sizing:border-box; margin:10px 0; padding:11px 14px; border:1px solid var(--line); border-radius:12px; font:inherit; font-size:16px;}
 </style>
+<style id="sync-hf-css">
+/* ----- Synchro & sauvegarde ----- */
+.sync-btn{position:relative; flex:none; width:38px; height:38px; margin-left:8px; border-radius:50%; border:1px solid var(--line); background:var(--paper-alt); cursor:pointer; font-size:17px; line-height:1; display:inline-flex; align-items:center; justify-content:center;}
+.sync-btn:hover{background:var(--sage);}
+.sync-btn::after{content:""; position:absolute; right:0; top:0; width:11px; height:11px; border-radius:50%; border:2px solid var(--paper); background:#9a958a;}
+.sync-btn[data-s="ok"]::after{background:#2e9d5b;}
+.sync-btn[data-s="syncing"]::after,.sync-btn[data-s="pending"]::after{background:#e3a008;}
+.sync-btn[data-s="error"]::after,.sync-btn[data-s="offline"]::after{background:#d64545;}
+.sy-sec{margin:20px 0 6px;}
+.sy-sec h3{margin:0 0 8px; font-size:16px;}
+.sy-p{font-size:13.5px; line-height:1.55; margin:6px 0;}
+.sy-muted{color:var(--ink-soft);}
+.sy-row{display:flex; gap:10px; align-items:center;}
+.sy-wrap{flex-wrap:wrap;}
+.sy-row input{flex:1; min-width:0; padding:11px 14px; border:1px solid var(--line); border-radius:12px; font:inherit; font-size:16px; background:#fff;}
+.sy-l{display:block; font-size:12px; font-weight:700; color:var(--ink-soft); margin:12px 0 6px;}
+.sy-hr{border:0; border-top:1px solid var(--line); margin:18px 0 4px;}
+.sy-st{display:flex; gap:8px; align-items:flex-start; font-size:13.5px; font-weight:600; margin:6px 0 12px;}
+.sy-d{width:10px; height:10px; margin-top:5px; border-radius:50%; background:#9a958a; flex:none;}
+.sy-st.ok .sy-d{background:#2e9d5b;} .sy-st.wait .sy-d{background:#e3a008;} .sy-st.bad .sy-d{background:#d64545;}
+.sy-adv{margin-top:12px; font-size:13px;} .sy-adv summary{cursor:pointer; color:var(--ink-soft);} .sy-adv .sy-row{margin-top:10px;}
+a.btn{text-decoration:none; display:inline-flex; align-items:center;}
+/* ----- Mode cuisine mains libres ----- */
+#cookHfBtn.hf-on{background:var(--pine); color:#fff;}
+.hf-bar{display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; margin:10px 20px 0; padding:9px 14px; border-radius:14px; background:var(--sage); font-size:13.5px;}
+.hf-bar[hidden]{display:none;}
+.hf-state{font-weight:700; cursor:default;}
+.hf-heard{color:var(--ink-soft); flex:1; min-width:120px;}
+.hf-help{border:0; background:transparent; text-decoration:underline; color:var(--pine); cursor:pointer; font:inherit; font-size:12.5px;}
+.hf-pop{flex-basis:100%; font-size:13px; line-height:1.5;} .hf-pop[hidden]{display:none;}
+@media (max-width:560px){ .hf-lbl{display:none;} }
+</style>
 </head>
 <body>
 <div class="card-flip-backdrop" id="cardFlipBackdrop"></div>
@@ -1084,10 +1116,12 @@ html[data-theme="dark"] video{filter:invert(1) hue-rotate(180deg);}
       <div class="dot" id="seasonEmoji">🌱</div>
       <div>Saison<b id="seasonLabel">—</b></div>
     </div>
+    <button type="button" class="sync-btn" id="syncBtn" data-s="off" aria-label="Synchronisation et sauvegarde" title="Synchronisation et sauvegarde">☁️</button>
   </div>
 </nav>
 
 <div class="backup-banner" id="backupBanner">💾 <span id="backupTxt"></span><button class="btn btn-primary btn-sm" id="backupNow">Sauvegarder maintenant</button><button class="btn btn-ghost btn-sm" id="backupLater">Plus tard</button></div>
+<div class="backup-banner" id="syncBanner"><span id="syncBannerTxt"></span><button type="button" class="btn btn-primary btn-sm" id="syncBannerBtn">OK</button></div>
 
 <header class="hero">
   <div class="hero-inner">
@@ -3955,9 +3989,11 @@ document.getElementById("btnAddIng").addEventListener("click", addIngRow);
 // non compressées font que la bibliothèque dépasse largement les ~5-10 Mo que
 // le stockage du navigateur (ou du compte) autorise, et TOUTES les sauvegardes
 // échouent silencieusement à partir de ce moment-là. On limite chaque photo à
-// 480px de large et à une qualité JPEG raisonnable — largement suffisant pour
-// une vignette de recette, pour des tailles de fichier ~50x plus petites.
-function compressDataURL(dataURL, maxDim = 480, quality = 0.65){
+// 800px (côté le plus long) et à une qualité JPEG de 0,8 : net sur un écran
+// Retina (les cartes font ~270px de large, soit ~540px physiques) tout en
+// restant ~15x plus léger qu'une photo brute. (Avant : 480px / qualité 0,65,
+// ce qui rendait les images molles et ternes.)
+function compressDataURL(dataURL, maxDim = 800, quality = 0.8){
   return new Promise((resolve)=>{
     const img = new Image();
     img.onload = ()=>{
@@ -3969,7 +4005,12 @@ function compressDataURL(dataURL, maxDim = 480, quality = 0.65){
       }
       const canvas = document.createElement("canvas");
       canvas.width = width; canvas.height = height;
-      canvas.getContext("2d").drawImage(img, 0, 0, width, height);
+      const ctx = canvas.getContext("2d");
+      // Fond blanc : un PNG transparent deviendrait noir une fois converti en JPEG.
+      ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, width, height);
+      // Meilleur algorithme de réduction (évite l'aspect crénelé/mou des grosses photos).
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(img, 0, 0, width, height);
       resolve(canvas.toDataURL("image/jpeg", quality));
     };
     img.onerror = ()=> resolve(dataURL); // au pire, on garde l'original plutôt que de tout bloquer
@@ -5703,6 +5744,711 @@ init();
   }, { passive:false });
   document.addEventListener("touchcancel", function(){ releaseTouch(); cleanup(); }, { passive:true });
 })();
+</script>
+<div class="modal-overlay" id="syncOverlay">
+  <div class="modal" style="max-width:600px;">
+    <h2>☁️ Synchro &amp; sauvegarde</h2>
+    <div class="sub">Garde tes recettes, ton planning et ta liste de courses à jour sur tous tes appareils, et à l’abri.</div>
+    <section class="sy-sec" id="sySecCloud"></section>
+    <section class="sy-sec" id="sySecFile"></section>
+    <div class="modal-actions"><button type="button" class="btn btn-primary" id="syClose">Fermer</button></div>
+  </div>
+</div>
+<script id="sync-module">
+(function(){
+"use strict";
+/* ============================================================
+   SYNCHRONISATION ENTRE APPAREILS (Gist GitHub privé)
+   + SAUVEGARDE AUTOMATIQUE DANS UN FICHIER (Chrome/Edge ordinateur)
+   - Chaque clé de données a son horodatage : la plus récente gagne.
+   - Les photos identiques à celles intégrées à l'app (SEED_RECIPES) ne sont pas envoyées.
+   - Le jeton et l'état de synchro restent dans le localStorage de CET appareil (jamais synchronisés).
+   ============================================================ */
+var SKEY = "carnet_sync_v1";
+var KEYS = [LS_RECIPES, LS_FAVORITES, LS_WEEK, LS_CHECKS, LS_RAYON_OVERRIDES, LS_REMOVED_ITEMS, LS_CALENDAR,
+            LS_WEEK_HISTORY, LS_MEALS_COUNT, LS_FRIDGE, LS_JOURNAL, LS_DRAW_COUNTS, LS_NOTES];
+var KEYSET = {}; KEYS.forEach(function(k){ KEYSET[k] = 1; });
+var API = "https://api.github.com";
+var origSet = window.storageSetRaw, origGet = window.storageGetRaw;
+var POLL_MS = 45000, PUSH_DEBOUNCE = 4000, FILE_DEBOUNCE = 15000, CHUNK_LIMIT = 600000;
+
+/* ---------- état local (propre à cet appareil) ---------- */
+function loadState(){
+  var s = {};
+  try{ s = JSON.parse(localStorage.getItem(SKEY) || "{}") || {}; }catch(e){ s = {}; }
+  s.keyTimes = s.keyTimes || {};
+  s.file = s.file || { enabled:false, name:"", lastWrite:0 };
+  if(!s.device) s.device = Math.random().toString(36).slice(2, 10);
+  return s;
+}
+var state = loadState();
+function saveState(){ try{ localStorage.setItem(SKEY, JSON.stringify(state)); }catch(e){} }
+function connected(){ return !!(state.token && state.gistId); }
+
+var armed = false, busy = false, again = false, fatal = false;
+var lastInput = 0, lastVal = {}, pushTimer = null, fileTimer = null, fileDirty = false;
+var status = { kind:"off", msg:"" };
+var fsHandle = null, filePerm = "none"; // none | granted | prompt | denied
+
+/* ---------- utilitaires ---------- */
+function $(id){ return document.getElementById(id); }
+function esc2(s){ return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+function fmtAgo(t){
+  if(!t) return "jamais";
+  var s = Math.round((Date.now() - t) / 1000);
+  if(s < 45) return "à l’instant";
+  var m = Math.round(s / 60); if(m < 60) return "il y a " + m + " min";
+  var h = Math.round(m / 60); if(h < 24) return "il y a " + h + " h";
+  return "il y a " + Math.round(h / 24) + " j";
+}
+var _seed = null;
+function seedMap(){
+  if(_seed) return _seed; _seed = {};
+  try{ (SEED_RECIPES || []).forEach(function(r){ if(r && r.id) _seed[r.id] = r; }); }catch(e){}
+  return _seed;
+}
+
+/* ---------- suivi des écritures ---------- */
+window.storageSetRaw = function(key, value){
+  var p = origSet.apply(this, arguments);
+  if(armed && KEYSET[key] && lastVal[key] !== value){
+    lastVal[key] = value;
+    state.keyTimes[key] = Date.now(); saveState();
+    status.kind = connected() ? "pending" : status.kind; renderDot();
+    schedulePush(); scheduleFile();
+  }
+  return p;
+};
+
+/* ---------- API GitHub ---------- */
+function gh(path, opts){
+  opts = opts || {};
+  var h = { "Accept":"application/vnd.github+json", "X-GitHub-Api-Version":"2022-11-28", "Authorization":"Bearer " + state.token };
+  if(opts.body) h["Content-Type"] = "application/json";
+  return fetch(API + path, { method:opts.method || "GET", headers:h, body:opts.body, cache:opts.cache || "no-cache" });
+}
+async function httpErr(r){
+  var m = ""; try{ var j = await r.json(); m = j.message || ""; }catch(e){}
+  var txt = r.status === 401 ? "Jeton refusé par GitHub (invalide ou expiré)."
+    : r.status === 403 ? "Accès refusé : le jeton doit avoir l’autorisation « gist » (ou limite GitHub atteinte)."
+    : r.status === 404 ? "Gist introuvable (ou jeton sans accès)."
+    : "Erreur GitHub " + r.status + (m ? " : " + m : "");
+  var e = new Error(txt); e.status = r.status; return e;
+}
+async function fetchRemote(){
+  var r = await gh("/gists/" + state.gistId);
+  if(!r.ok) throw await httpErr(r);
+  var g = await r.json(), files = g.files || {};
+  for(var n in files){
+    if(files[n] && files[n].truncated && files[n].raw_url){
+      var rr = await fetch(files[n].raw_url, { cache:"no-store" });
+      if(!rr.ok) throw new Error("Fichier trop volumineux pour être relu (" + n + ").");
+      files[n].content = await rr.text();
+    }
+  }
+  if(!files["meta.json"]) return { empty:true, files:files, meta:{ keyTimes:{} } };
+  var meta; try{ meta = JSON.parse(files["meta.json"].content); }catch(e){ throw new Error("Données distantes illisibles."); }
+  meta.keyTimes = meta.keyTimes || {};
+  return { empty:false, files:files, meta:meta };
+}
+function chunkRecipes(list){
+  var seed = seedMap(), chunks = [], cur = [], size = 0;
+  list.forEach(function(r){
+    var c = r;
+    if(r && r.image && seed[r.id] && seed[r.id].image === r.image) c = Object.assign({}, r, { image:"@seed" });
+    var s = JSON.stringify(c).length;
+    if(cur.length && size + s > CHUNK_LIMIT){ chunks.push(cur); cur = []; size = 0; }
+    cur.push(c); size += s;
+  });
+  if(cur.length || !chunks.length) chunks.push(cur);
+  return chunks;
+}
+function remoteRaw(remote, key){
+  var files = remote.files;
+  if(key === LS_RECIPES){
+    var names = Object.keys(files).filter(function(n){ return /^recipes-\d+\.json$/.test(n); }).sort();
+    if(!names.length) return null;
+    var arr = [], seed = seedMap();
+    names.forEach(function(n){ arr = arr.concat(JSON.parse(files[n].content)); });
+    arr.forEach(function(r){ if(r && r.image === "@seed") r.image = (seed[r.id] && seed[r.id].image) || null; });
+    return JSON.stringify(arr);
+  }
+  var f = files["k-" + key + ".json"];
+  return f ? f.content : null;
+}
+async function buildPush(keys, remote){
+  var files = {}, rf = (remote && remote.files) || {};
+  for(var i = 0; i < keys.length; i++){
+    var key = keys[i], raw = await origGet(key);
+    if(key === LS_RECIPES){
+      var list = []; try{ list = JSON.parse(raw || "[]") || []; }catch(e){ list = []; }
+      var chunks = chunkRecipes(list), names = {};
+      chunks.forEach(function(c, k){
+        var n = "recipes-" + String(k).padStart(3, "0") + ".json", content = JSON.stringify(c);
+        names[n] = 1;
+        if(!rf[n] || rf[n].content !== content) files[n] = { content:content };
+      });
+      Object.keys(rf).forEach(function(n){ if(/^recipes-\d+\.json$/.test(n) && !names[n]) files[n] = null; });
+    }else{
+      var fn = "k-" + key + ".json";
+      if(raw == null || raw === ""){ if(rf[fn]) files[fn] = null; }
+      else if(!rf[fn] || rf[fn].content !== raw) files[fn] = { content:raw };
+    }
+  }
+  return files;
+}
+
+/* ---------- synchronisation ---------- */
+function canAutoReload(){
+  var idle = lastInput ? Date.now() - lastInput : Infinity;
+  var ae = document.activeElement, typing = ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName);
+  var cooking = false; try{ cooking = !!cook.r; }catch(e){}
+  return idle >= 8000 && !typing && !cooking && !document.querySelector(".modal-overlay.open");
+}
+function recentlyReloaded(){
+  try{ return Date.now() - parseInt(sessionStorage.getItem("carnet_sync_reloaded") || "0", 10) < 10000; }catch(e){ return false; }
+}
+async function syncNow(reason){
+  if(!connected() || !armed) return;
+  if(fatal && reason !== "manual") return;
+  if(busy){ again = true; return; }
+  busy = true; fatal = false; status = { kind:"syncing", msg:"" }; renderDot(); renderModal();
+  try{
+    var remote = await fetchRemote(), rt = remote.meta.keyTimes, pull = [], push = [], now = Date.now();
+    for(var i = 0; i < KEYS.length; i++){
+      var k = KEYS[i], lt = state.keyTimes[k] || 0, r = rt[k] || 0;
+      if(r > lt) pull.push(k);
+      else if(lt > r) push.push(k);
+      else if(!lt && !r){ var v = await origGet(k); if(v != null){ state.keyTimes[k] = now; push.push(k); } }
+    }
+    // 1) envoi des clés plus récentes ici
+    if(push.length){
+      var files = await buildPush(push, remote), times = Object.assign({}, rt);
+      push.forEach(function(k){ times[k] = state.keyTimes[k]; });
+      files["meta.json"] = { content:JSON.stringify({ v:1, device:state.device, updatedAt:Date.now(), keyTimes:times }) };
+      var pr = await gh("/gists/" + state.gistId, { method:"PATCH", body:JSON.stringify({ files:files }), cache:"no-store" });
+      if(!pr.ok) throw await httpErr(pr);
+    }
+    // 2) récupération des clés plus récentes ailleurs
+    var applied = false;
+    if(pull.length){
+      var auto = reason === "manual" || ((reason === "startup" || canAutoReload()) && !recentlyReloaded());
+      if(auto){
+        for(var j = 0; j < pull.length; j++){
+          var raw = remoteRaw(remote, pull[j]);
+          if(raw == null) continue;
+          await origSet(pull[j], raw); lastVal[pull[j]] = raw; state.keyTimes[pull[j]] = rt[pull[j]]; applied = true;
+        }
+      }else{
+        showBanner("☁️ Des modifications faites sur un autre appareil sont disponibles.", "Actualiser", function(){ syncNow("manual"); });
+      }
+    }
+    state.lastSync = Date.now(); saveState();
+    status = { kind:"ok", msg:"" };
+    if(push.length && typeof markBackupDone === "function") markBackupDone();
+    if(applied){
+      try{ sessionStorage.setItem("carnet_sync_reloaded", String(Date.now())); }catch(e){}
+      toast("☁️ Données mises à jour depuis un autre appareil…");
+      setTimeout(function(){ location.reload(); }, 900);
+    }
+  }catch(e){
+    var offline = !navigator.onLine || e instanceof TypeError;
+    status = { kind:offline ? "offline" : "error", msg:offline ? "Hors ligne : la synchro reprendra dès le retour du réseau." : e.message };
+    if(e && (e.status === 401 || e.status === 403 || e.status === 404)) fatal = true;
+  }
+  busy = false; renderDot(); renderModal();
+  if(again){ again = false; setTimeout(function(){ syncNow("push"); }, 300); }
+}
+function schedulePush(){
+  if(!connected()) return;
+  clearTimeout(pushTimer); pushTimer = setTimeout(function(){ syncNow("push"); }, PUSH_DEBOUNCE);
+}
+
+/* ---------- connexion ---------- */
+function encodeCode(){ return "carnet1:" + btoa(unescape(encodeURIComponent(JSON.stringify({ t:state.token, g:state.gistId })))); }
+function decodeCode(s){
+  s = (s || "").trim(); if(s.indexOf("carnet1:") === 0) s = s.slice(8);
+  try{ var o = JSON.parse(decodeURIComponent(escape(atob(s)))); if(o && o.t && o.g) return o; }catch(e){}
+  throw new Error("Code de connexion invalide.");
+}
+async function connectCreate(token){
+  token = (token || "").trim();
+  if(!token) throw new Error("Colle d’abord ton jeton GitHub.");
+  var prev = { token:state.token, gistId:state.gistId, keyTimes:state.keyTimes };
+  state.token = token; state.gistId = null; state.keyTimes = {};
+  try{
+    var now = Date.now(), have = [];
+    for(var i = 0; i < KEYS.length; i++){ var v = await origGet(KEYS[i]); if(v != null){ state.keyTimes[KEYS[i]] = now; have.push(KEYS[i]); } }
+    var files = await buildPush(have, { files:{} });
+    files["meta.json"] = { content:JSON.stringify({ v:1, device:state.device, updatedAt:now, keyTimes:state.keyTimes }) };
+    var r = await gh("/gists", { method:"POST", cache:"no-store", body:JSON.stringify({ description:"Mon Carnet — données synchronisées (ne pas modifier à la main)", public:false, files:files }) });
+    if(!r.ok) throw await httpErr(r);
+    var g = await r.json(); state.gistId = g.id; state.lastSync = Date.now(); fatal = false;
+    saveState(); status = { kind:"ok", msg:"" };
+    if(typeof markBackupDone === "function") markBackupDone();
+  }catch(e){ state.token = prev.token; state.gistId = prev.gistId; state.keyTimes = prev.keyTimes; saveState(); throw e; }
+}
+async function connectJoin(code){
+  var d = decodeCode(code);
+  var prev = { token:state.token, gistId:state.gistId, keyTimes:state.keyTimes };
+  state.token = d.t; state.gistId = d.g; state.keyTimes = {};
+  try{
+    var remote = await fetchRemote();
+    if(remote.empty) throw new Error("Ce gist ne contient pas de données Carnet.");
+    fatal = false; saveState();
+  }catch(e){ state.token = prev.token; state.gistId = prev.gistId; state.keyTimes = prev.keyTimes; saveState(); throw e; }
+  await syncNow("manual");
+}
+function disconnect(){
+  state.token = null; state.gistId = null; state.keyTimes = {}; state.lastSync = 0; fatal = false;
+  saveState(); status = { kind:"off", msg:"" };
+}
+async function forcePush(){
+  var now = Date.now();
+  for(var i = 0; i < KEYS.length; i++){ var v = await origGet(KEYS[i]); if(v != null) state.keyTimes[KEYS[i]] = now; }
+  saveState(); await syncNow("manual");
+}
+
+/* ---------- sauvegarde automatique dans un fichier (File System Access) ---------- */
+var FS_OK = typeof window.showSaveFilePicker === "function";
+function hdb(){
+  return new Promise(function(res, rej){
+    var r = indexedDB.open("carnet_sync_db", 1);
+    r.onupgradeneeded = function(){ r.result.createObjectStore("h"); };
+    r.onsuccess = function(){ res(r.result); }; r.onerror = function(){ rej(r.error); };
+  });
+}
+async function hPut(v){ var db = await hdb(); return new Promise(function(res, rej){ var t = db.transaction("h", "readwrite"); t.objectStore("h").put(v, "file"); t.oncomplete = res; t.onerror = function(){ rej(t.error); }; }); }
+async function hGet(){ var db = await hdb(); return new Promise(function(res, rej){ var q = db.transaction("h").objectStore("h").get("file"); q.onsuccess = function(){ res(q.result || null); }; q.onerror = function(){ rej(q.error); }; }); }
+async function hDel(){ var db = await hdb(); return new Promise(function(res){ var t = db.transaction("h", "readwrite"); t.objectStore("h").delete("file"); t.oncomplete = res; t.onerror = res; }); }
+async function refreshFilePerm(){
+  filePerm = "none";
+  if(!fsHandle) return;
+  try{ filePerm = await fsHandle.queryPermission({ mode:"readwrite" }); }catch(e){ filePerm = "denied"; }
+}
+async function fileWrite(){
+  if(!fsHandle || !state.file.enabled) return false;
+  await refreshFilePerm();
+  if(filePerm !== "granted"){ showBanner("💾 La sauvegarde automatique dans ton fichier est en pause.", "Autoriser", reauthFile); renderModal(); return false; }
+  try{
+    var payload = { app:"carnet-de-recettes", version:1, exportedAt:new Date().toISOString(), recipes:allRecipes, extras:backupExtras() };
+    var w = await fsHandle.createWritable();
+    await w.write(new Blob([JSON.stringify(payload)], { type:"application/json" }));
+    await w.close();
+    state.file.lastWrite = Date.now(); saveState(); fileDirty = false;
+    if(typeof markBackupDone === "function") markBackupDone();
+    hideBanner(); renderModal(); return true;
+  }catch(e){ console.error("Sauvegarde fichier :", e); toast("⚠️ Impossible d’écrire le fichier de sauvegarde.", "err"); return false; }
+}
+function scheduleFile(){
+  if(!(state.file.enabled && fsHandle)) return;
+  fileDirty = true; clearTimeout(fileTimer); fileTimer = setTimeout(fileWrite, FILE_DEBOUNCE);
+}
+async function pickFile(){
+  try{
+    var h = await window.showSaveFilePicker({ suggestedName:"mon-carnet-sauvegarde.json", types:[{ description:"Sauvegarde Mon Carnet (JSON)", accept:{ "application/json":[".json"] } }] });
+    fsHandle = h; await hPut(h);
+    state.file = { enabled:true, name:h.name, lastWrite:0 }; saveState();
+    await fileWrite(); toast("💾 Sauvegarde automatique activée");
+  }catch(e){ if(e && e.name !== "AbortError") toast("Impossible d’utiliser ce fichier.", "err"); }
+  renderModal();
+}
+async function reauthFile(){
+  try{ filePerm = await fsHandle.requestPermission({ mode:"readwrite" }); }catch(e){ filePerm = "denied"; }
+  if(filePerm === "granted") await fileWrite(); else renderModal();
+}
+async function disableFile(){ fsHandle = null; filePerm = "none"; state.file = { enabled:false, name:"", lastWrite:0 }; saveState(); await hDel(); hideBanner(); renderModal(); }
+
+/* ---------- interface ---------- */
+var bannerFn = null;
+function showBanner(text, btn, fn){
+  var b = $("syncBanner"); if(!b) return;
+  $("syncBannerTxt").textContent = text; var bt = $("syncBannerBtn"); bt.textContent = btn; bannerFn = fn; b.style.display = "flex";
+}
+function hideBanner(){ var b = $("syncBanner"); if(b) b.style.display = "none"; bannerFn = null; }
+function renderDot(){
+  var b = $("syncBtn"); if(!b) return;
+  var k = connected() ? status.kind : (state.file.enabled && filePerm === "granted" ? "ok" : "off");
+  b.setAttribute("data-s", k);
+  var labels = { off:"Synchronisation non activée", ok:"Synchronisé " + fmtAgo(state.lastSync), syncing:"Synchronisation en cours…", pending:"Modifications en attente d’envoi", error:"Erreur de synchronisation", offline:"Hors ligne" };
+  b.title = labels[k] || ""; b.setAttribute("aria-label", "Synchronisation et sauvegarde : " + (labels[k] || ""));
+}
+function modalOpen(){ var o = $("syncOverlay"); return o && o.classList.contains("open"); }
+function renderModal(){
+  if(!modalOpen()) return;
+  var c = $("sySecCloud"), f = $("sySecFile");
+  if(!connected()){
+    c.innerHTML = '<h3>☁️ Synchronisation entre appareils</h3>' +
+      '<p class="sy-p">Tes recettes, ton planning et ta liste de courses sont envoyés dans un <b>Gist GitHub privé</b> (un simple fichier, versionné par GitHub : tu peux revenir en arrière). Il te faut un jeton GitHub avec la seule autorisation « gist ».</p>' +
+      '<p class="sy-p"><a href="https://github.com/settings/tokens/new?scopes=gist&description=Mon%20Carnet" target="_blank" rel="noopener">Créer un jeton</a> → valide en bas de la page → copie-le ici.</p>' +
+      '<label class="sy-l" for="syToken">Jeton GitHub (reste uniquement sur cet appareil)</label>' +
+      '<div class="sy-row"><input type="password" id="syToken" autocomplete="off" placeholder="ghp_… ou github_pat_…"><button type="button" class="btn btn-primary" data-act="create">Activer la synchro</button></div>' +
+      '<p class="sy-p sy-muted">Premier appareil : ça crée le Gist avec tes données actuelles.</p>' +
+      '<hr class="sy-hr"><label class="sy-l" for="syCode">Déjà activée sur un autre appareil ? Colle son code de connexion</label>' +
+      '<div class="sy-row"><input type="text" id="syCode" autocomplete="off" placeholder="carnet1:…"><button type="button" class="btn btn-ghost" data-act="join">Rejoindre</button></div>';
+  }else{
+    var ok = status.kind === "ok" || status.kind === "pending", msg;
+    if(status.kind === "syncing") msg = "Synchronisation en cours…";
+    else if(status.kind === "error" || status.kind === "offline") msg = status.msg;
+    else msg = "Synchronisé · " + fmtAgo(state.lastSync) + (status.kind === "pending" ? " (modifications en attente)" : "");
+    c.innerHTML = '<h3>☁️ Synchronisation entre appareils</h3>' +
+      '<p class="sy-st ' + (ok ? "ok" : status.kind === "syncing" ? "wait" : "bad") + '"><i class="sy-d"></i><span>' + esc2(msg) + '</span></p>' +
+      '<div class="sy-row sy-wrap"><button type="button" class="btn btn-primary btn-sm" data-act="sync">🔄 Synchroniser maintenant</button>' +
+      '<button type="button" class="btn btn-ghost btn-sm" data-act="copycode">📋 Copier le code de connexion</button>' +
+      '<a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="https://gist.github.com/' + esc2(state.gistId) + '/revisions">🕘 Historique</a></div>' +
+      '<p class="sy-p sy-muted">Le code de connexion contient ton jeton : colle-le sur tes autres appareils et ne le partage avec personne. Les modifications sont envoyées quelques secondes après chaque changement et récupérées toutes les ~45 s.</p>' +
+      '<details class="sy-adv"><summary>Options avancées</summary><div class="sy-row sy-wrap">' +
+      '<button type="button" class="btn btn-secondary btn-sm" data-act="force">⬆️ Écraser le cloud avec cet appareil</button>' +
+      '<button type="button" class="btn btn-secondary btn-sm" data-act="disconnect">Déconnecter cet appareil</button></div></details>';
+  }
+  if(!FS_OK){
+    f.innerHTML = '<h3>💾 Sauvegarde automatique dans un fichier</h3><p class="sy-p sy-muted">Disponible avec Chrome ou Edge sur ordinateur. Sur iPad ou téléphone, la synchronisation ci-dessus sert déjà de sauvegarde.</p>';
+  }else if(!state.file.enabled){
+    f.innerHTML = '<h3>💾 Sauvegarde automatique dans un fichier</h3><p class="sy-p">Un fichier mis à jour tout seul à chaque modification (par exemple dans ton dossier Drive, iCloud ou Dropbox). Compatible avec « Importer une bibliothèque ».</p><div class="sy-row"><button type="button" class="btn btn-ghost" data-act="filepick">Choisir où sauvegarder…</button></div>';
+  }else{
+    f.innerHTML = '<h3>💾 Sauvegarde automatique dans un fichier</h3>' +
+      '<p class="sy-st ' + (filePerm === "granted" ? "ok" : "bad") + '"><i class="sy-d"></i><span>' + esc2(state.file.name) + ' · dernière écriture : ' + esc2(fmtAgo(state.file.lastWrite)) + (filePerm === "granted" ? "" : " · en pause (autorisation requise)") + '</span></p>' +
+      '<div class="sy-row sy-wrap">' + (filePerm === "granted" ? '<button type="button" class="btn btn-primary btn-sm" data-act="filenow">Sauvegarder maintenant</button>' : '<button type="button" class="btn btn-primary btn-sm" data-act="fileperm">Autoriser l’écriture</button>') +
+      '<button type="button" class="btn btn-secondary btn-sm" data-act="filepick">Changer de fichier</button><button type="button" class="btn btn-secondary btn-sm" data-act="filedisable">Désactiver</button></div>';
+  }
+}
+async function onAct(act){
+  try{
+    if(act === "create"){
+      if(!confirm("Créer un Gist privé avec tes données actuelles et activer la synchro sur cet appareil ?")) return;
+      await connectCreate($("syToken").value); toast("☁️ Synchronisation activée"); renderDot(); renderModal();
+    }else if(act === "join"){
+      if(!confirm("Cet appareil va récupérer les données du cloud : elles remplaceront celles d’ici (sauf ce qui n’existe pas encore dans le cloud). Continuer ?")) return;
+      await connectJoin($("syCode").value);
+    }else if(act === "sync"){ await syncNow("manual"); toast(status.kind === "ok" ? "☁️ Synchronisé" : "Synchronisation impossible", status.kind === "ok" ? "ok" : "err"); }
+    else if(act === "copycode"){ await safeCopy(encodeCode()); toast("📋 Code copié : colle-le sur ton autre appareil"); }
+    else if(act === "force"){ if(confirm("Remplacer les données du cloud par celles de cet appareil ? (L’historique GitHub permet de revenir en arrière.)")) await forcePush(); }
+    else if(act === "disconnect"){ if(confirm("Déconnecter cet appareil ? Tes données restent ici et dans le cloud.")){ disconnect(); renderDot(); renderModal(); } }
+    else if(act === "filepick") await pickFile();
+    else if(act === "filenow"){ var ok = await fileWrite(); if(ok) toast("💾 Sauvegarde écrite"); }
+    else if(act === "fileperm") await reauthFile();
+    else if(act === "filedisable") await disableFile();
+  }catch(e){ toast(e && e.message ? e.message : "Une erreur est survenue.", "err"); status = connected() ? { kind:"error", msg:e.message } : status; renderDot(); renderModal(); }
+}
+function openModal(){ $("syncOverlay").classList.add("open"); refreshFilePerm().then(renderModal); renderModal(); }
+function closeModal(){ $("syncOverlay").classList.remove("open"); }
+
+/* ---------- démarrage ---------- */
+function wire(){
+  $("syncBtn").addEventListener("click", openModal);
+  $("syClose").addEventListener("click", closeModal);
+  $("syncOverlay").addEventListener("click", function(e){ if(e.target.id === "syncOverlay") closeModal(); });
+  $("syncOverlay").addEventListener("click", function(e){ var b = e.target.closest && e.target.closest("[data-act]"); if(b) onAct(b.getAttribute("data-act")); });
+  $("syncBannerBtn").addEventListener("click", function(){ if(bannerFn){ var f = bannerFn; hideBanner(); f(); } });
+  ["pointerdown", "keydown", "touchstart"].forEach(function(ev){ document.addEventListener(ev, function(){ lastInput = Date.now(); }, { passive:true, capture:true }); });
+  document.addEventListener("visibilitychange", function(){
+    if(document.visibilityState === "visible"){ syncNow("focus"); }
+    else{ if(connected()) syncNow("hidden"); if(fileDirty) fileWrite(); }
+  });
+  window.addEventListener("online", function(){ fatal = false; syncNow("online"); });
+  setInterval(function(){ if(document.visibilityState === "visible") syncNow("poll"); }, POLL_MS);
+  setInterval(function(){ renderDot(); if(modalOpen()) renderModal(); }, 30000);
+}
+async function arm(){
+  for(var i = 0; i < KEYS.length; i++){ try{ lastVal[KEYS[i]] = await origGet(KEYS[i]); }catch(e){} }
+  armed = true;
+  if(FS_OK && state.file.enabled){
+    try{ fsHandle = await hGet(); await refreshFilePerm(); if(fsHandle && filePerm !== "granted") showBanner("💾 Reprends la sauvegarde automatique dans ton fichier.", "Autoriser", reauthFile); }catch(e){}
+  }
+  status = { kind:connected() ? "ok" : "off", msg:"" }; renderDot();
+  if(connected()) syncNow("startup");
+}
+function boot(){
+  wire(); renderDot();
+  var t0 = Date.now();
+  var iv = setInterval(function(){
+    if(!document.getElementById("appLoader") || Date.now() - t0 > 20000){ clearInterval(iv); setTimeout(arm, 1000); }
+  }, 250);
+}
+if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
+
+// Accès pour les tests / la console
+window.CarnetSync = { state:function(){ return state; }, syncNow:syncNow, connectCreate:connectCreate, connectJoin:connectJoin, encodeCode:encodeCode, KEYS:KEYS, status:function(){ return status; } };
+})();
+
+</script>
+<script id="handsfree-module">
+(function(){
+"use strict";
+/* ============================================================
+   MODE CUISINE MAINS LIBRES
+   - Lit chaque étape à voix haute (synthèse vocale du navigateur).
+   - Écoute des commandes courtes : « suivant », « précédent », « répète »,
+     « minuteur 10 minutes », « ingrédients », « stop »…
+   - Le micro est coupé pendant la lecture (sinon l’appli s’entendrait elle-même).
+   ============================================================ */
+var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+var TTS = ("speechSynthesis" in window) && ("SpeechSynthesisUtterance" in window);
+var PREF = "carnet_handsfree_v1";
+var st = { on:false, rec:null, speaking:false, sid:0, voice:null, awaitDur:false, errs:0, lastCmd:"", lastCmdAt:0 };
+try{ st.on = localStorage.getItem(PREF) === "1"; }catch(e){}
+
+function $(id){ return document.getElementById(id); }
+function plain(s){ return String(s == null ? "" : s); }
+
+/* ---------- voix ---------- */
+function pickVoice(){
+  if(!TTS) return;
+  var vs = []; try{ vs = speechSynthesis.getVoices() || []; }catch(e){}
+  var fr = vs.filter(function(v){ return /^fr/i.test(v.lang); });
+  st.voice = fr.filter(function(v){ return /fr[-_]FR/i.test(v.lang) && v.localService; })[0]
+          || fr.filter(function(v){ return /fr[-_]FR/i.test(v.lang); })[0] || fr[0] || null;
+}
+if(TTS){ pickVoice(); try{ speechSynthesis.addEventListener("voiceschanged", pickVoice); }catch(e){} }
+
+/* ---------- texte prononçable ---------- */
+function speakable(s){
+  return plain(s)
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F]/gu, " ")
+    .replace(/°\s?C\b/gi, " degrés")
+    .replace(/\bc\.\s?s\b\.?/gi, "cuillère à soupe").replace(/\bc\.\s?c\b\.?/gi, "cuillère à café")
+    .replace(/\bc\.?\s*à\.?\s*(?:s|soupe)\b\.?/gi, "cuillère à soupe")
+    .replace(/\bc\.?\s*à\.?\s*(?:caf[ée]|c)(?![a-zà-ÿ])\.?/gi, "cuillère à café")
+    .replace(/\b1\/2\b/g, "un demi").replace(/\b1\/4\b/g, "un quart").replace(/\b3\/4\b/g, "trois quarts")
+    .replace(/½/g, "un demi").replace(/¼/g, "un quart").replace(/¾/g, "trois quarts")
+    .replace(/(\d)\s?kg\b/gi, "$1 kilos").replace(/(\d)\s?g\b/gi, "$1 grammes")
+    .replace(/(\d)\s?cl\b/gi, "$1 centilitres").replace(/(\d)\s?ml\b/gi, "$1 millilitres").replace(/(\d)\s?l\b/gi, "$1 litres")
+    .replace(/(\d)\s?min\b\.?/gi, "$1 minutes").replace(/(\d)\s?h\b/gi, "$1 heures")
+    .replace(/\s+/g, " ").trim();
+}
+function sentences(t){
+  var parts = t.match(/[^.!?;:]+[.!?;:]*/g) || [t], out = [], cur = "";
+  parts.forEach(function(p){ if((cur + p).length > 170 && cur){ out.push(cur); cur = p; } else cur += p; });
+  if(cur.trim()) out.push(cur);
+  return out.map(function(x){ return x.trim(); }).filter(Boolean);
+}
+
+/* ---------- synthèse vocale ---------- */
+function cancelSpeech(){ st.sid++; st.speaking = false; try{ if(TTS) speechSynthesis.cancel(); }catch(e){} }
+function say(text){
+  if(!TTS || !st.on) return Promise.resolve();
+  cancelSpeech(); stopRec();
+  var id = ++st.sid, parts = sentences(text), i = 0;
+  st.speaking = true; bar();
+  return new Promise(function(resolve){
+    function finish(){
+      if(id !== st.sid) return;
+      st.speaking = false; bar(); resolve();
+      if(st.on && cookOpen()) setTimeout(startRec, 250);
+    }
+    function next(){
+      if(id !== st.sid) return;
+      if(i >= parts.length || !st.on){ finish(); return; }
+      var txt = parts[i++], done = false, u = new SpeechSynthesisUtterance(txt);
+      u.lang = "fr-FR"; if(st.voice) u.voice = st.voice; u.rate = 1;
+      var go = function(){ if(done) return; done = true; clearTimeout(wd); next(); };
+      u.onend = go; u.onerror = go;
+      var wd = setTimeout(go, Math.max(2500, txt.length * 110 + 1500)); // filet de sécurité (onend parfois jamais appelé)
+      try{ speechSynthesis.speak(u); }catch(e){ go(); }
+    }
+    setTimeout(next, 60);
+  });
+}
+
+/* ---------- état du mode cuisine ---------- */
+function cookOpen(){ try{ return !!cook.r; }catch(e){ return false; } }
+function stepText(){ try{ return plain((cook.r.steps || [])[cook.i]); }catch(e){ return ""; } }
+function speakStep(){
+  if(!st.on || !cookOpen()) return;
+  var steps = cook.r.steps || [], n = steps.length;
+  if(cook.i >= n){ say("C’est terminé. Bon appétit !"); return; }
+  var t = (cook.i === 0 ? plain(cook.r.title) + ". Étape 1 sur " + n + ". " : (cook.i === n - 1 ? "Dernière étape. " : "Étape " + (cook.i + 1) + ". "));
+  t += speakable(steps[cook.i]);
+  var d = findDurations(steps[cook.i]);
+  if(d.length) t += ". Dis « minuteur » pour lancer " + speakable(d[0].label) + ".";
+  say(t);
+}
+
+/* ---------- nombres en toutes lettres (« dix minutes ») ---------- */
+var UNITS = { zero:0, un:1, une:1, deux:2, trois:3, quatre:4, cinq:5, six:6, sept:7, huit:8, neuf:9, dix:10, onze:11, douze:12, treize:13, quatorze:14, quinze:15, seize:16 };
+var TENS = { vingt:20, trente:30, quarante:40, cinquante:50, soixante:60 };
+function wordsToDigits(s){
+  s = s.replace(/\bun quart d ?heure\b/g, "15 minutes").replace(/\b(?:une )?demi ?heure\b/g, "30 minutes").replace(/\bet demie?\b/g, "");
+  var tk = s.split(" "), out = [];
+  for(var i = 0; i < tk.length; i++){
+    var w = tk[i];
+    if(TENS[w] != null){
+      var v = TENS[w], j = i + 1;
+      if(tk[j] === "et" && (tk[j + 1] === "un" || tk[j + 1] === "une")){ v += 1; j += 2; }
+      else if(UNITS[tk[j]] != null && UNITS[tk[j]] > 0 && UNITS[tk[j]] < 10){ v += UNITS[tk[j]]; j += 1; }
+      out.push(String(v)); i = j - 1;
+    }else if(UNITS[w] != null && !(w === "un" || w === "une") ){ out.push(String(UNITS[w])); }
+    else if((w === "un" || w === "une") && /^(minute|minutes|heure|heures|seconde|secondes|min|h)$/.test(tk[i + 1] || "")){ out.push("1"); }
+    else out.push(w);
+  }
+  return out.join(" ");
+}
+function norm(t){
+  return plain(t).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[’']/g, " ").replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+}
+
+/* ---------- minuteurs ---------- */
+function startTimerFrom(dur){
+  startCookTimer(dur.label, dur.sec);
+  return say("Minuteur de " + speakable(dur.label) + " lancé.");
+}
+function timerCmd(raw){
+  var d = findDurations(wordsToDigits(raw));
+  if(d.length){ st.awaitDur = false; startTimerFrom(d[0]); return; }
+  var sd = findDurations(stepText());
+  if(sd.length){ st.awaitDur = false; startTimerFrom(sd[0]); return; }
+  st.awaitDur = true; say("Quelle durée ? Dis par exemple : dix minutes.");
+}
+function timersStatus(){
+  var run = cook.timers.filter(function(t){ return !t.done; });
+  if(!run.length){ say("Aucun minuteur en cours."); return; }
+  say(run.map(function(t){
+    var s = Math.max(0, Math.round((t.endAt - Date.now()) / 1000)), m = Math.floor(s / 60), x = s % 60;
+    return "Il reste " + (m ? m + " minute" + (m > 1 ? "s" : "") : "") + (m && x ? " " : "") + (x || !m ? x + " seconde" + (x > 1 ? "s" : "") : "") + " pour " + speakable(t.label.replace(/ · étape.*/, ""));
+  }).join(". ") + ".");
+}
+function readIngredients(){
+  var box = $("cookIng"); if(box) box.classList.add("open");
+  var rows = Array.prototype.map.call(document.querySelectorAll("#cookIng li"), function(li){
+    var n = li.querySelector(".ci-n"), q = li.querySelector(".ci-q");
+    return speakable(n ? n.textContent : "") + (q && q.textContent.trim() ? ", " + speakable(q.textContent) : "");
+  }).filter(function(x){ return x.trim(); });
+  say(rows.length ? "Ingrédients. " + rows.join(". ") + "." : "Pas d’ingrédients pour cette recette.");
+}
+var HELP = "Tu peux dire : suivant, précédent, répète, ingrédients, minuteur dix minutes, combien de temps il reste, stop, ou quitte le mode cuisine.";
+
+/* ---------- commandes ---------- */
+function run(raw){
+  var n = norm(raw); if(!n) return false;
+  n = n.replace(/^(?:ok|okay|alors|allez|bon|dis|s il te plait|please)\s+/, "").replace(/\s+(?:s il te plait|merci)$/, "");
+  var words = n.split(" ").length, hit = true;
+  var anyTimerDone = cook.timers.some(function(t){ return t.done; });
+  if(st.awaitDur && /\d|minute|seconde|heure|quart/.test(wordsToDigits(n))){ timerCmd(n); }
+  else if(/(arrete|stop|supprime|annule|coupe|eteins|eteint).*(minuteur|chrono|timer)/.test(n)){ cook.timers = []; renderCookTimers(); say("Minuteurs arrêtés."); }
+  else if(/(minuteur|chrono|compte a rebours|timer)/.test(n) && !/(combien|reste|ou en est)/.test(n)){ timerCmd(n); }
+  else if(/(combien de temps|il reste|ou en est|temps restant)/.test(n)){ timersStatus(); }
+  else if(words <= 5 && /ingredient/.test(n)){ readIngredients(); }
+  else if(/(quitte|ferme|sors).*(mode cuisine|cuisine|recette)/.test(n)){ closeCook(); }
+  else if(/(desactive|arrete|coupe).*(mains libres|micro|ecoute)/.test(n)){ disable(true); }
+  else if(words <= 5 && /^(aide|les commandes|commandes|que peux tu faire)$/.test(n)){ say(HELP); }
+  else if(words <= 4 && /^(suivant|suivante|etape suivante|la suite|suite|continue|continuer|next|passe|apres|on continue|c est fait|c est bon|j ai fini|fini|termine|termine)$/.test(n)){
+    if(/^(c est bon)$/.test(n) && anyTimerDone){ cook.timers = cook.timers.filter(function(t){ return !t.done; }); renderCookTimers(); cancelSpeech(); setTimeout(startRec, 200); }
+    else cookGo(1);
+  }
+  else if(words <= 4 && /^(precedent|precedente|etape precedente|retour|reviens|reviens en arriere|en arriere|avant|retourne|recule)$/.test(n)){ cookGo(-1); }
+  else if(words <= 4 && /^(repete|repeter|repete moi ca|repete moi|relis|relire|redis|encore|encore une fois|dis encore|redit)$/.test(n)){ speakStep(); }
+  else if(words <= 3 && /^(stop|arrete|arrete toi|silence|tais toi|chut|stoppe|ok merci|merci|c est bon)$/.test(n)){
+    cancelSpeech(); cook.timers = cook.timers.filter(function(t){ return !t.done; }); renderCookTimers(); setTimeout(startRec, 200);
+  }
+  else hit = false;
+  return hit;
+}
+function onResult(e){
+  for(var i = e.resultIndex; i < e.results.length; i++){
+    var res = e.results[i]; if(!res.isFinal) continue;
+    var heard = res[0] ? res[0].transcript : "", used = false;
+    for(var a = 0; a < res.length; a++){
+      if(Date.now() - st.lastCmdAt < 1200 && norm(res[a].transcript) === st.lastCmd){ used = true; break; } // anti-doublon
+      if(run(res[a].transcript)){ st.lastCmd = norm(res[a].transcript); st.lastCmdAt = Date.now(); heard = res[a].transcript; used = true; break; }
+    }
+    setHeard(heard, used);
+  }
+}
+
+/* ---------- reconnaissance vocale ---------- */
+function startRec(){
+  if(!SR || !st.on || st.speaking || !cookOpen() || st.rec) return;
+  var r = new SR();
+  r.lang = "fr-FR"; r.continuous = true; r.interimResults = false; r.maxAlternatives = 3;
+  r.onresult = function(e){ st.errs = 0; try{ onResult(e); }catch(err){ console.error(err); } };
+  r.onerror = function(e){
+    var c = e && e.error;
+    if(c === "not-allowed" || c === "service-not-allowed"){ toast("🎙️ Micro refusé : autorise-le dans les réglages du site pour parler à l’appli.", "err"); disable(false); }
+    else if(c === "audio-capture"){ toast("🎙️ Aucun micro détecté.", "err"); disable(false); }
+    else if(c === "network"){ if(++st.errs >= 3){ toast("🎙️ La reconnaissance vocale a besoin d’internet.", "err"); disable(false); } }
+  };
+  r.onend = function(){ if(st.rec === r) st.rec = null; bar(); if(st.on && cookOpen() && !st.speaking) setTimeout(startRec, 350); };
+  try{ r.start(); st.rec = r; }catch(e){ st.rec = null; }
+  bar();
+}
+function stopRec(){ var r = st.rec; st.rec = null; if(r){ r.onend = null; r.onresult = null; try{ r.abort(); }catch(e){} } bar(); }
+
+/* ---------- interface ---------- */
+function ensureUI(){
+  var top = document.querySelector("#cookOverlay .cook-top"); if(!top || $("cookHfBtn")) return;
+  var b = document.createElement("button");
+  b.type = "button"; b.className = "btn btn-secondary btn-sm"; b.id = "cookHfBtn";
+  b.innerHTML = '🎙️ <span class="hf-lbl">Mains libres</span>';
+  b.addEventListener("click", function(){ st.on ? disable(true) : enable(); });
+  top.insertBefore(b, $("cookIngBtn"));
+  var bar0 = document.createElement("div");
+  bar0.id = "hfBar"; bar0.className = "hf-bar"; bar0.hidden = true;
+  bar0.innerHTML = '<span class="hf-state" id="hfState"></span><span class="hf-heard" id="hfHeard"></span><button type="button" class="hf-help" id="hfHelp">Commandes</button><div class="hf-pop" id="hfPop" hidden></div>';
+  var prog = document.querySelector("#cookOverlay .cook-progress"); prog.parentNode.insertBefore(bar0, prog.nextSibling);
+  bar0.addEventListener("click", function(e){
+    if(e.target.id === "hfHelp"){ var p = $("hfPop"); p.hidden = !p.hidden; if(!p.hidden) p.textContent = HELP; return; }
+    if(st.speaking){ cancelSpeech(); setTimeout(startRec, 150); bar(); }
+  });
+}
+function setHeard(t, ok){ var h = $("hfHeard"); if(h) h.textContent = t ? "Entendu : « " + t.trim() + " »" + (ok ? "" : " (pas une commande)") : ""; }
+function bar(){
+  var b = $("cookHfBtn"), el = $("hfBar"), s = $("hfState"); if(!b || !el) return;
+  b.setAttribute("aria-pressed", st.on ? "true" : "false"); b.classList.toggle("hf-on", st.on);
+  el.hidden = !(st.on && cookOpen());
+  if(!st.on) return;
+  if(st.speaking) s.textContent = "🔊 Je lis… (touche ici pour passer)";
+  else if(st.rec) s.textContent = "🎙️ J’écoute… dis « suivant »";
+  else if(!SR) s.textContent = "🔊 Lecture à voix haute (commandes vocales indisponibles sur ce navigateur : utilise les boutons)";
+  else s.textContent = "🎙️ Micro en veille…";
+}
+function enable(){
+  if(!TTS && !SR){ toast("Ce navigateur ne gère ni la voix ni le micro.", "err"); return; }
+  st.on = true; try{ localStorage.setItem(PREF, "1"); }catch(e){}
+  try{ ensureAudio(); }catch(e){}
+  bar();
+  if(cookOpen()){
+    var intro = "Mode mains libres activé. ";
+    if(TTS){ cancelSpeech(); st.sid++; }
+    speakStepWithIntro(intro);
+  }
+}
+function speakStepWithIntro(intro){
+  if(!cookOpen()) return;
+  var steps = cook.r.steps || [], n = steps.length;
+  if(cook.i >= n){ say(intro + "C’est terminé."); return; }
+  var d = findDurations(steps[cook.i]);
+  var t = intro + "Étape " + (cook.i + 1) + " sur " + n + ". " + speakable(steps[cook.i]) + (d.length ? ". Dis « minuteur » pour lancer " + speakable(d[0].label) + "." : "");
+  say(t);
+}
+function disable(persist){
+  st.on = false; st.awaitDur = false;
+  if(persist){ try{ localStorage.setItem(PREF, "0"); }catch(e){} }
+  cancelSpeech(); stopRec(); bar();
+}
+
+/* ---------- branchements sur le mode cuisine existant ---------- */
+var _render = window.renderCookStep;
+window.renderCookStep = function(){ var r = _render.apply(this, arguments); if(st.on){ st.awaitDur = false; speakStep(); } return r; };
+var _open = window.openCook;
+window.openCook = function(){ ensureUI(); var r = _open.apply(this, arguments); bar(); return r; };
+var _close = window.closeCook;
+window.closeCook = function(){ cancelSpeech(); stopRec(); st.awaitDur = false; var r = _close.apply(this, arguments); bar(); return r; };
+var _beep = window.beep;
+window.beep = function(){
+  var r = _beep.apply(this, arguments);
+  try{
+    var fresh = cook.timers.filter(function(t){ return t.done && !t.spoken; });
+    if(fresh.length && st.on){ fresh.forEach(function(t){ t.spoken = true; }); say("Minuteur terminé : " + speakable(fresh[0].label.replace(/ · étape.*/, "")) + "."); }
+  }catch(e){}
+  return r;
+};
+document.addEventListener("visibilitychange", function(){ if(document.visibilityState === "hidden"){ stopRec(); cancelSpeech(); } else if(st.on && cookOpen()) setTimeout(startRec, 400); });
+ensureUI();
+
+window.CarnetHandsFree = { run:run, state:function(){ return st; }, enable:enable, disable:disable, speakable:speakable, wordsToDigits:wordsToDigits };
+})();
+
 </script>
 </body>
 </html>
