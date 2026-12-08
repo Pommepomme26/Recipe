@@ -1095,6 +1095,17 @@ a.btn{text-decoration:none; display:inline-flex; align-items:center;}
 .hf-pop{flex-basis:100%; font-size:13px; line-height:1.5;} .hf-pop[hidden]{display:none;}
 @media (max-width:560px){ .hf-lbl{display:none;} }
 </style>
+
+<style id="perf-mobile">
+/* Optimisations iPhone : moins d'effets GPU, rendu paresseux des longues listes */
+@media (max-width:820px), (hover:none){
+  .topnav{ -webkit-backdrop-filter:none !important; backdrop-filter:none !important; background:rgba(250,247,241,.97) !important; }
+  .modal-overlay{ -webkit-backdrop-filter:none !important; backdrop-filter:none !important; }
+  .face.front .photo img{ transition:none !important; }
+}
+.lib-row{ content-visibility:auto; contain-intrinsic-size:auto 84px; }
+.lib-thumb img, .face.front .photo img, .cal-chip .cal-chip-emoji img{ content-visibility:auto; }
+</style>
 </head>
 <body>
 <div class="card-flip-backdrop" id="cardFlipBackdrop"></div>
@@ -2176,7 +2187,7 @@ function renderRemoveMealModal(){
     const row = document.createElement("div");
     row.className = "lib-row";
     row.innerHTML = `
-      <div class="lib-thumb">${r.image ? `<img src="${r.image}" alt="">` : (r.emoji || "🍽️")}</div>
+      <div class="lib-thumb">${r.image ? `<img loading="lazy" decoding="async" src="${r.image}" alt="">` : (r.emoji || "🍽️")}</div>
       <div class="lib-info">
         <div class="lib-title">${r.title}</div>
         <div class="lib-meta"><span class="lib-badge">${r.categorie}</span></div>
@@ -2344,7 +2355,7 @@ function renderWeek(){
       <div class="card-inner">
         <div class="face front">
           <div class="photo">
-            ${r.image ? `<img src="${r.image}" alt="${r.title}">` : r.emoji}
+            ${r.image ? `<img loading="lazy" decoding="async" src="${r.image}" alt="${r.title}">` : r.emoji}
             <span class="tag-cat" data-cat="${r.categorie}">${r.categorie}</span>
             ${r.thermomix ? `<span class="tag-thermo" title="Recette Thermomix">🌀</span>` : ""}
             <button class="reroll-btn" title="Relancer le tirage pour cette recette" data-idx="${idx}">↻</button>
@@ -2470,7 +2481,7 @@ function makeCalChip(recipe, dateStr){
   chip.setAttribute("draggable", "true");
   chip.dataset.recipeId = recipe.id;
   chip.innerHTML = `
-    <div class="cal-chip-emoji">${recipe.image ? `<img src="${recipe.image}" alt="${recipe.title}">` : recipe.emoji}</div>
+    <div class="cal-chip-emoji">${recipe.image ? `<img loading="lazy" decoding="async" src="${recipe.image}" alt="${recipe.title}">` : recipe.emoji}</div>
     <div class="cal-chip-title">${recipe.title}</div>
     <button type="button" class="cal-chip-move" title="Déplacer">↔</button>
     <button type="button" class="cal-chip-remove" title="Retirer">×</button>
@@ -3026,7 +3037,7 @@ function renderShopByRecipe(wrap, model){
     const allOn = keys.length > 0 && nOn === keys.length;
     const card = document.createElement("div");
     card.className = "recipe-shop-card" + (allOn ? " all-done" : "");
-    const thumb = r.image ? `<img src="${r.image}" alt="">` : esc(r.emoji || "🍽️");
+    const thumb = r.image ? `<img loading="lazy" decoding="async" src="${r.image}" alt="">` : esc(r.emoji || "🍽️");
     card.innerHTML = `
       <div class="rs-head">
         <div class="rs-thumb">${thumb}</div>
@@ -3486,7 +3497,7 @@ function renderFridgeResults(){
   let html = `<div class="fridge-summary"><b>${res.length}</b> recette${res.length > 1 ? "s" : ""} avec « ${esc(name)} »${qty > 0 ? ` · tu as <b>${esc(haveTxt)}</b> : <b>${nOk}</b> où ça suffit` : ""}</div>`;
   html += res.map((x, idx)=>{
     const r = x.recipe;
-    const thumb = r.image ? `<img src="${r.image}" alt="">` : esc(r.emoji || "🍽️");
+    const thumb = r.image ? `<img loading="lazy" decoding="async" src="${r.image}" alt="">` : esc(r.emoji || "🍽️");
     let needTxt = "quantité libre";
     if(x.need){
       needTxt = fmtAmount(x.need.key, x.need.qty);
@@ -5050,7 +5061,7 @@ function renderLibrary(){
     row.className = "lib-row" + (isActive ? "" : " inactive");
     const seasonLabels = (r.season||[]).map(s=>SEASON_LABELS[s]||s).join(", ");
     row.innerHTML = `
-      <div class="lib-thumb">${r.image ? `<img src="${r.image}" alt="">` : (r.emoji || "🍽️")}</div>
+      <div class="lib-thumb">${r.image ? `<img loading="lazy" decoding="async" src="${r.image}" alt="">` : (r.emoji || "🍽️")}</div>
       <div class="lib-info">
         <div class="lib-title">${r.title}</div>
         <div class="lib-meta">
@@ -5495,7 +5506,7 @@ init();
     list.innerHTML = rows.map(function(r){
       var there = inWeek(r.id);
       return '<button type="button" class="pick-row" data-id="' + esc(r.id) + '"' + (there ? " disabled" : "") + '>' +
-        '<span class="pick-th">' + (r.image ? '<img src="' + r.image + '" alt="">' : esc(r.emoji || "🍽️")) + '</span>' +
+        '<span class="pick-th">' + (r.image ? '<img loading="lazy" decoding="async" src="' + r.image + '" alt="">' : esc(r.emoji || "🍽️")) + '</span>' +
         '<span class="pick-t">' + esc(r.title) + '<small>' + esc(r.categorie || "") + (r.tempsCuisine ? " · " + esc(r.tempsCuisine) : "") + '</small></span>' +
         '<span class="pick-st">' + (there ? "✓ Dans ma semaine" : "+ Ajouter") + '</span></button>';
     }).join("");
@@ -5770,7 +5781,7 @@ var KEYS = [LS_RECIPES, LS_FAVORITES, LS_WEEK, LS_CHECKS, LS_RAYON_OVERRIDES, LS
 var KEYSET = {}; KEYS.forEach(function(k){ KEYSET[k] = 1; });
 var API = "https://api.github.com";
 var origSet = window.storageSetRaw, origGet = window.storageGetRaw;
-var POLL_MS = 45000, PUSH_DEBOUNCE = 4000, FILE_DEBOUNCE = 15000, CHUNK_LIMIT = 600000;
+var POLL_MS = 120000, PUSH_DEBOUNCE = 4000, FILE_DEBOUNCE = 15000, CHUNK_LIMIT = 600000;
 
 /* ---------- état local (propre à cet appareil) ---------- */
 function loadState(){
