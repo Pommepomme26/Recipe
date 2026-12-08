@@ -1105,6 +1105,10 @@ a.btn{text-decoration:none; display:inline-flex; align-items:center;}
 }
 .lib-row{ content-visibility:auto; contain-intrinsic-size:auto 84px; }
 .lib-thumb img, .face.front .photo img, .cal-chip .cal-chip-emoji img{ content-visibility:auto; }
+
+.card.is-done .face.front .photo{filter:grayscale(1); opacity:.55;}
+.card.is-done .face.front .body h3{color:var(--ink-soft); opacity:.7;}
+.card .place-btn.is-done{background:#8a8a85;}
 </style>
 </head>
 <body>
@@ -5545,8 +5549,11 @@ init();
   // id de recette -> dates (aujourd'hui ou à venir) où elle est placée
   function plannedDates(){
     var map = {};
+    // Les jours déjà passés (jusqu'à 7 jours en arrière) comptent aussi : la recette reste « placée » le lendemain
+    var cd = new Date(); cd.setDate(cd.getDate() - 7);
+    var CUT = cd.getFullYear() + "-" + String(cd.getMonth() + 1).padStart(2, "0") + "-" + String(cd.getDate()).padStart(2, "0");
     Object.keys(calendarPlan || {}).sort().forEach(function(ds){
-      if(ds < TODAY_STR) return;
+      if(ds < CUT) return;
       (calendarPlan[ds] || []).forEach(function(id){ (map[id] = map[id] || []).push(ds); });
     });
     return map;
@@ -5571,14 +5578,18 @@ init();
 
     cards.forEach(function(card){
       var dates = map[card.dataset.recipeId], placed = !!dates;
+      var isDone = false;
+      if(placed){ var up = dates.filter(function(d){ return d >= TODAY_STR; }); isDone = !up.length; dates = up.length ? up : [dates[dates.length - 1]]; }
+      card.classList.toggle("is-done", isDone);
       var btn = card.querySelector(".place-btn");
       card.classList.toggle("is-placed", placed);
       if(placed) done++;
       dots += '<span class="pb-dot' + (placed ? " on" : "") + '"></span>';
       if(btn){
         btn.classList.toggle("is-placed", placed);
+        btn.classList.toggle("is-done", isDone);
         btn.textContent = placed
-          ? "✓ " + fmt(dates[0]) + (dates.length > 1 ? " +" + (dates.length - 1) : "")
+          ? (isDone ? "✓ Faite · " : "✓ ") + fmt(dates[0]) + (dates.length > 1 ? " +" + (dates.length - 1) : "")
           : "📅 Placer";
         btn.title = placed
           ? "Déjà placée : " + dates.map(fmt).join(", ") + " · touche pour la placer un autre jour"
