@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
+<script>(function(){var ua=navigator.userAgent||"";var ph=/iPhone|iPod/.test(ua)||(/Android/.test(ua)&&/Mobile/.test(ua));window.__PHONE=ph;if(ph)document.documentElement.classList.add("is-phone");})();</script>
+
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="format-detection" content="telephone=no">
@@ -990,12 +992,7 @@ body.card-flip-open #themeBtn{display:none;}
 html body .card.flipped .face.back .steps-list{font-size:18px; line-height:1.7;}
 html body .card.flipped .face.back .ing-list li{font-size:16.5px;}
 html body .card.flipped .face.back h4{font-size:24px;}
-html[data-theme="dark"]{filter:invert(1) hue-rotate(180deg) brightness(.88) contrast(.92); background:#fff;}
-/* Compensation : le filtre global de la page (brightness .88 / contrast .92) s'applique aussi aux images,
-   et les allers-retours invert+hue-rotate écrêtent un peu les couleurs. On pré-corrige donc luminosité/contraste
-   AVANT la ré-inversion et on rend un peu de saturation APRÈS. */
-html[data-theme="dark"] img{filter:brightness(1.124) contrast(1.0988) invert(1) hue-rotate(180deg) saturate(1.3);}
-html[data-theme="dark"] video{filter:invert(1) hue-rotate(180deg);}
+
 #themeBtn{position:fixed; right:14px; bottom:calc(14px + env(safe-area-inset-bottom,0px)); z-index:99990; width:48px; height:48px; border-radius:50%; border:1px solid var(--line); background:var(--surface,#fff); color:var(--ink); font-size:22px; line-height:1; box-shadow:0 4px 14px rgba(0,0,0,.25); padding:0;}
 .cs-picker{display:flex; flex-wrap:wrap; align-items:center; gap:14px; margin-top:22px; padding:14px 18px; border:1px solid var(--line); border-radius:20px; background:var(--paper-alt);}
 .cp-title{font-weight:700; font-size:16px; margin-right:4px;}
@@ -1096,19 +1093,169 @@ a.btn{text-decoration:none; display:inline-flex; align-items:center;}
 @media (max-width:560px){ .hf-lbl{display:none;} }
 </style>
 
+<style id="lock-style">
+.lock-btn{position:absolute; right:8px; bottom:8px; z-index:3; width:40px; height:40px; border-radius:50%; border:1px solid var(--line); background:var(--paper); color:var(--ink); font-size:18px; line-height:1; padding:0; box-shadow:0 2px 6px rgba(0,0,0,.25); opacity:.85;}
+.lock-btn.on{background:var(--mustard); border-color:var(--mustard); opacity:1;}
+.card.is-locked .face.front .photo{box-shadow:inset 0 0 0 3px var(--mustard);}
+</style>
 <style id="perf-mobile">
-/* Optimisations iPhone : moins d'effets GPU, rendu paresseux des longues listes */
-@media (max-width:820px), (hover:none){
-  .topnav{ -webkit-backdrop-filter:none !important; backdrop-filter:none !important; background:rgba(250,247,241,.97) !important; }
-  .modal-overlay{ -webkit-backdrop-filter:none !important; backdrop-filter:none !important; }
-  .face.front .photo img{ transition:none !important; }
-}
-.lib-row{ content-visibility:auto; contain-intrinsic-size:auto 84px; }
-.lib-thumb img, .face.front .photo img, .cal-chip .cal-chip-emoji img{ content-visibility:auto; }
-
-.card.is-done .face.front .photo{filter:grayscale(1); opacity:.55;}
-.card.is-done .face.front .body h3{color:var(--ink-soft); opacity:.7;}
-.card .place-btn.is-done{background:#8a8a85;}
+/* Optimisations iPhone uniquement (classe .is-phone posée par le script en tête) */
+html.is-phone .topnav{ -webkit-backdrop-filter:none !important; backdrop-filter:none !important; background:rgba(250,247,241,.97) !important; }
+html[data-theme="dark"].is-phone .topnav{ background:rgba(19,17,13,.97) !important; }
+html.is-phone .modal-overlay{ -webkit-backdrop-filter:none !important; backdrop-filter:none !important; }
+html.is-phone .face.front .photo img{ transition:none !important; }
+/* Cartes : plus de 3D ni d'ombres multiples (le verso n'est visible que carte ouverte) */
+html.is-phone .card{ perspective:none; }
+html.is-phone .card-inner{ transform-style:flat; transition:none; }
+html.is-phone .face{ box-shadow:none; backface-visibility:visible; -webkit-backface-visibility:visible; }
+html.is-phone .card:not(.flipped) .face.back{ display:none; }
+html.is-phone .card.flipped .face.back{ box-shadow:0 12px 30px rgba(33,30,26,.3); }
+html.is-phone .ct.done{ animation:none; }
+html.is-phone .lib-row, html.is-phone .cal-day{ content-visibility:auto; contain-intrinsic-size:auto 84px; }
+html.is-phone body{ touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+html.is-phone #libList .lib-more{ display:block; width:100%; margin:12px 0; padding:14px; border-radius:14px; border:1px solid var(--line); background:var(--paper-alt); color:var(--ink); font-weight:600; font-size:15px; }
+</style>
+<style id="dark-theme">
+/* Mode nuit : vraies couleurs (plus de filtre inversé) → les photos restent telles quelles */
+html[data-theme="dark"]{background:#0a0a0a; color-scheme:dark;}
+html[data-theme="dark"]{--paper:#13110d;--paper-alt:#1d1a13;--ink:#c2c0bd;--ink-soft:#8a857c;--pine:#adbab3;--pine-light:#97a89d;--brick:#d39ba0;--brick-light:#c2868c;--mustard:#816433;--line:#29251b}
+html[data-theme="dark"] body::before{background-image:radial-gradient(circle at 1px 1px, rgba(189,187,184,0.035) 1px, transparent 0)}
+html[data-theme="dark"] .brand h1{color:#0a0a0a}
+html[data-theme="dark"] .brand p{color:#2f352c}
+html[data-theme="dark"] .season-badge{background:rgba(10,10,10,0.09);border:1px solid rgba(10,10,10,0.18);color:#0a0a0a}
+html[data-theme="dark"] .controls-card{background:#0a0a0a}
+html[data-theme="dark"] .btn-primary{color:#0a0a0a}
+html[data-theme="dark"] .btn-secondary:hover{background:#2c271a}
+html[data-theme="dark"] .btn-ghost:hover{background:rgba(145,167,155,0.08)}
+html[data-theme="dark"] .meals-stepper input{background:#0a0a0a}
+html[data-theme="dark"] .stepper-btn:hover{background:#2c271a}
+html[data-theme="dark"] .face{background:#0a0a0a}
+html[data-theme="dark"] .tag-cat{background:rgba(10,10,10,0.92)}
+html[data-theme="dark"] .tag-thermo{color:#0a0a0a}
+html[data-theme="dark"] .reroll-btn{background:rgba(10,10,10,0.92)}
+html[data-theme="dark"] .reroll-btn:hover{background:#0a0a0a}
+html[data-theme="dark"] .servings-btn{background:#0a0a0a}
+html[data-theme="dark"] .servings-btn.active{color:#0a0a0a}
+html[data-theme="dark"] .cal-day{background:#0a0a0a}
+html[data-theme="dark"] .cal-day.dragover{background:rgba(145,167,155,0.10)}
+html[data-theme="dark"] .shop-wrap{background:#0a0a0a}
+html[data-theme="dark"] .shop-item.checked label{color:#4d493a}
+html[data-theme="dark"] .toast{color:#0a0a0a}
+html[data-theme="dark"] .toast-action-btn{background:rgba(10,10,10,0.2);color:#0a0a0a}
+html[data-theme="dark"] .toast-action-btn:hover{background:rgba(10,10,10,0.32)}
+html[data-theme="dark"] .modal-overlay{background:rgba(189,187,184,0.55)}
+html[data-theme="dark"] .form-row input[type=text],html[data-theme="dark"] .form-row input[type=number],html[data-theme="dark"] .form-row select,html[data-theme="dark"] .form-row textarea{background:#0a0a0a}
+html[data-theme="dark"] .lib-toolbar input[type=text]{background:#0a0a0a}
+html[data-theme="dark"] .lib-toolbar select{background:#0a0a0a}
+html[data-theme="dark"] .lib-row{background:#0a0a0a}
+html[data-theme="dark"] .lib-badge.off{background:#231a19}
+html[data-theme="dark"] .lib-badge.thermo{color:#0a0a0a}
+html[data-theme="dark"] #libFilterFav.active{background:#5e360a;border-color:#5e360a;color:#beb58f}
+html[data-theme="dark"] .lib-fav{color:#332e21}
+html[data-theme="dark"] .lib-fav.active{color:#73420a}
+html[data-theme="dark"] .lib-actions button:hover{background:#2c271a}
+html[data-theme="dark"] .lib-actions button.lib-del:hover{color:#0a0a0a}
+html[data-theme="dark"] .paste-format-box textarea{background:#0a0a0a}
+html[data-theme="dark"] .import-tab-btn{background:#0a0a0a}
+html[data-theme="dark"] .import-tab-btn.active{color:#0a0a0a}
+html[data-theme="dark"] .shop-tab-btn{background:#0a0a0a}
+html[data-theme="dark"] .shop-tab-btn.active{color:#0a0a0a}
+html[data-theme="dark"] .recipe-shop-card{background:#0a0a0a}
+html[data-theme="dark"]{--paper:#13100b;--paper-alt:#1c1810;--surface:#0a0a0a;--ink:#b9bebb;--ink-soft:#79807a;--pine:#87ac9e;--pine-light:#659884;--sage:#141c16;--sage-deep:#1e2e23;--brick:#d97957;--brick-light:#bb5f3b;--mustard:#70430a;--butter:#1f160a;--line:#252016}
+html[data-theme="dark"] .topnav{background:rgba(19,16,11,.86)}
+html[data-theme="dark"] .brand .mark{color:#0a0a0a}
+html[data-theme="dark"] .navlinks .badge{color:#0a0a0a}
+html[data-theme="dark"] .season-badge .dot{background:#0a0a0a}
+html[data-theme="dark"] .btn-primary{color:#0a0a0a}
+html[data-theme="dark"] .stepper-btn{background:#0a0a0a}
+html[data-theme="dark"] .tag-cat{background:rgba(10,10,10,.95)}
+html[data-theme="dark"] .tag-cat[data-cat="Boeuf"]::before{background:#d9867f}
+html[data-theme="dark"] .tag-cat[data-cat="Volaille"]::before{background:#814d0a}
+html[data-theme="dark"] .tag-cat[data-cat="Porc"]::before{background:#8d4651}
+html[data-theme="dark"] .tag-cat[data-cat="Veggie"]::before{background:#407d4d}
+html[data-theme="dark"] .tag-cat[data-cat="Poisson"]::before{background:#3f779e}
+html[data-theme="dark"] .tag-cat[data-cat="Autre"]::before{background:#656058}
+html[data-theme="dark"] .reroll-btn:hover{background:#0a0a0a}
+html[data-theme="dark"] .servings-btn.active{color:#0a0a0a}
+html[data-theme="dark"] .cal-day.today{background:#140e0b}
+html[data-theme="dark"] .cal-day.today .cal-day-num{color:#0a0a0a}
+html[data-theme="dark"] .cal-chip .cal-chip-emoji{background:#0a0a0a}
+html[data-theme="dark"] .shop-progress .bar i{background:linear-gradient(90deg,var(--pine-light),#377357)}
+html[data-theme="dark"] .rayon-title{background:linear-gradient(to bottom, color-mix(in srgb, var(--rc, #6b6b6b) 14%, var(--paper)), var(--paper))}
+html[data-theme="dark"] .rayon-ico{background:color-mix(in srgb, var(--rc, #6b6b6b) 18%, #0a0a0a)}
+html[data-theme="dark"] .rayon-title .count{background:#0a0a0a}
+html[data-theme="dark"] .shop-item:hover{background:rgba(10,10,10,.7)}
+html[data-theme="dark"] .chk{border:2px solid #3f3a2e;background:#0a0a0a}
+html[data-theme="dark"] .chk svg{stroke:#0a0a0a}
+html[data-theme="dark"] .si-partial{color:#a38440}
+html[data-theme="dark"] .state-all .si-name{color:#525248}
+html[data-theme="dark"] .state-all .si-qty{color:#525248}
+html[data-theme="dark"] .recipe-shop-card h4 .servings-tag,html[data-theme="dark"] .rs-meta .servings-tag{background:#0a0a0a}
+html[data-theme="dark"] .shop-item.compact.state-all .si-qty{color:#46453b}
+html[data-theme="dark"] .si-shared{color:#a38440}
+html[data-theme="dark"] .rs-home{background:rgba(10,10,10,.5)}
+html[data-theme="dark"] .chip{background:#0a0a0a}
+html[data-theme="dark"] .rayon-menu{background:#0a0a0a}
+html[data-theme="dark"] .modal-overlay{background:rgba(190,195,192,.5)}
+html[data-theme="dark"] .form-row input[type=text],html[data-theme="dark"] .form-row input[type=number],html[data-theme="dark"] .form-row select,html[data-theme="dark"] .form-row textarea,html[data-theme="dark"] .lib-toolbar input[type=text],html[data-theme="dark"] .lib-toolbar select,html[data-theme="dark"] .paste-format-box textarea{background:#0a0a0a}
+html[data-theme="dark"] .lib-row{background:#0a0a0a}
+@media print{html[data-theme="dark"] body{background:#0a0a0a}html[data-theme="dark"] .rayon-block{background:#0a0a0a;border:1px solid #414141}html[data-theme="dark"] .rayon-title{background:#141414 !important}}
+html[data-theme="dark"] .bilan-x{background:rgba(10,10,10,.9)}
+html[data-theme="dark"] .bilan-hero{background:linear-gradient(140deg,#87ac9e 0%,#659884 55%,#d97957 130%);color:#0a0a0a}
+html[data-theme="dark"] .bilan-hero h2{color:#0a0a0a}
+html[data-theme="dark"] .bilan-year{background:rgba(10,10,10,.2);color:#0a0a0a}
+html[data-theme="dark"] .bilan-year option{color:#d9d9d9}
+html[data-theme="dark"] .bilan-year-lbl{background:rgba(10,10,10,.2)}
+html[data-theme="dark"] .bt{background:#0a0a0a}
+html[data-theme="dark"] .bilan-card{background:#0a0a0a}
+html[data-theme="dark"] .servings-stepper .servings-btn{background:#0a0a0a}
+html[data-theme="dark"] .fridge-form input,html[data-theme="dark"] .fridge-form select{background:#0a0a0a}
+html[data-theme="dark"] .fridge-card{background:#0a0a0a}
+html[data-theme="dark"] .fridge-card.ok{border-color:#1e3727;background:linear-gradient(to right,#0c110d,#0a0a0a 40%)}
+html[data-theme="dark"] .fb.almost{color:#a38440}
+html[data-theme="dark"] .fb.short{background:#2a1811}
+html[data-theme="dark"] .fridge-bar{background:#0f161a;border:1px solid #18272f}
+html[data-theme="dark"] .fb-t{color:#6294ae}
+html[data-theme="dark"] .fb-chip{background:#0a0a0a;border:1px solid #18272f}
+html[data-theme="dark"] .fb-chip b{color:#6294ae}
+html[data-theme="dark"] .fb-chip button{background:#0f161a;color:#6294ae}
+html[data-theme="dark"] .fb-clear{color:#6294ae}
+html[data-theme="dark"] .shop-item.covered .si-qty{background:#0f161a;color:#6294ae}
+html[data-theme="dark"] .si-sub .src.fridge{color:#6294ae}
+html[data-theme="dark"] .nb-title{color:#a38440}
+html[data-theme="dark"] .nb-star{color:#3a3213}
+html[data-theme="dark"] .nb-star.on{color:#7d4a0a}
+html[data-theme="dark"] .nb-comment{border:1px solid #32270a;background:#0a0a0a}
+html[data-theme="dark"] .back-actions .cook-start{color:#0a0a0a}
+html[data-theme="dark"] .backup-banner{border:1px solid #32270a}
+html[data-theme="dark"] .cs-timer{color:#0a0a0a}
+html[data-theme="dark"] .cook-ing{background:#0a0a0a}
+html[data-theme="dark"] .ct{background:#0a0a0a}
+html[data-theme="dark"] .ct.done{color:#0a0a0a}
+html[data-theme="dark"] .ct.done .ct-l{color:#0a0a0a}
+html[data-theme="dark"] #cookNext{color:#0a0a0a}
+html[data-theme="dark"] .place-btn{color:#0a0a0a}
+html[data-theme="dark"] #placeBar{color:#0a0a0a}
+html[data-theme="dark"] #placeBar button{background:#0a0a0a}
+html[data-theme="dark"][data-theme="dark"]{background:#0a0a0a}
+html[data-theme="dark"] #themeBtn{background:var(--surface,#0a0a0a)}
+html[data-theme="dark"] .cp-btn{background:#0a0a0a}
+html[data-theme="dark"] .cp-in{background:#0a0a0a}
+html[data-theme="dark"] .hl-q{background:rgba(123,72,10,.35)}
+html[data-theme="dark"] .hl-t{background:rgba(212,107,87,.22)}
+html[data-theme="dark"] .hl-d{background:rgba(78,126,167,.22)}
+html[data-theme="dark"] .touch-ghost{background:#0a0a0a;color:#c2c0bd;border:1px solid #29251b}
+html[data-theme="dark"] .pick-row{background:#0a0a0a}
+html[data-theme="dark"] .sync-btn::after{background:#646057}
+html[data-theme="dark"] .sync-btn[data-s="ok"]::after{background:#2e8852}
+html[data-theme="dark"] .sync-btn[data-s="syncing"]::after,html[data-theme="dark"] .sync-btn[data-s="pending"]::after{background:#88520a}
+html[data-theme="dark"] .sync-btn[data-s="error"]::after,html[data-theme="dark"] .sync-btn[data-s="offline"]::after{background:#d96f6f}
+html[data-theme="dark"] .sy-row input{background:#0a0a0a}
+html[data-theme="dark"] .sy-d{background:#646057}
+html[data-theme="dark"] .sy-st.ok .sy-d{background:#2e8852}
+html[data-theme="dark"] .sy-st.wait .sy-d{background:#88520a}
+html[data-theme="dark"] .sy-st.bad .sy-d{background:#d96f6f}
+html[data-theme="dark"] #cookHfBtn.hf-on{color:#0a0a0a}
 </style>
 </head>
 <body>
@@ -1782,6 +1929,7 @@ function toggleFavorite(id){
 // Multiplicateur de portions par recette de la semaine (1 = base "2 p.", 2 = "4 p.").
 // Les recettes sont écrites pour 2 personnes ; 4 personnes = quantités x2.
 let weekServings = [];
+const lockedIds = new Set(); // recettes verrouillées : conservées au prochain tirage
 let checkedItems = new Set();
 // Ingrédients retirés manuellement de la liste de courses (par ex. "j'ai déjà tout
 // ça à la maison") — distinct des "cochés" qui restent visibles, barrés.
@@ -2044,12 +2192,8 @@ function getDaysSinceLastCooked(){
       if(!lastDate[id] || dateStr > lastDate[id]) lastDate[id] = dateStr;
     });
   });
-  // Filet de sécurité : même sans rien glisser sur le calendrier, une recette
-  // simplement tirée dans "Ma semaine" récemment doit aussi être évitée.
-  Object.keys(weekHistory).forEach(id=>{
-    const dateStr = weekHistory[id];
-    if(!lastDate[id] || dateStr > lastDate[id]) lastDate[id] = dateStr;
-  });
+  // Seules les recettes réellement placées au calendrier comptent comme « cuisinées » :
+  // une recette tirée puis refusée n'est plus mise au repos.
   const today = new Date(); today.setHours(0,0,0,0);
   const days = {};
   Object.keys(lastDate).forEach(id=>{
@@ -2070,8 +2214,14 @@ function recencyPenalty(recipeId, daysSinceMap){
 }
 
 function drawWeek(){
-  const pool = getSeasonalPool();
-  if(pool.length === 0){
+  // Recettes verrouillées de la semaine actuelle : elles sont conservées
+  const keep = [];
+  currentWeek.forEach((r,i)=>{
+    if(r && lockedIds.has(r.id) && keep.length < mealsCount) keep.push({ r, x: weekServings[i] || 1, i });
+  });
+  const keepIds = new Set(keep.map(k=>k.r.id));
+  const pool = getSeasonalPool().filter(r => !keepIds.has(r.id));
+  if(pool.length === 0 && keep.length === 0){
     currentWeek = [];
     renderWeek();
     renderShoppingList();
@@ -2079,39 +2229,52 @@ function drawWeek(){
     return;
   }
   const daysSinceMap = getDaysSinceLastCooked();
-  let available = shuffle(pool);
-  let selected = [];
+  // On évite de reproposer les recettes non verrouillées de la semaine qu'on remplace,
+  // tant qu'il reste assez d'autres recettes.
+  const prevIds = new Set(currentWeek.filter(r => r && !lockedIds.has(r.id)).map(r=>r.id));
+  const fresh = pool.filter(r => !prevIds.has(r.id));
+  let available = shuffle(fresh.length >= mealsCount - keep.length ? fresh : pool);
+  let selected = keep.map(k=>k.r);
 
-  // Le score combine trois objectifs : regrouper les recettes qui partagent un
-  // ingrédient coûteux (pour limiter le gâchis), varier les féculents (éviter le
-  // riz ou les pâtes plusieurs fois dans la même semaine), et surtout donner
-  // nettement la priorité aux recettes jamais cuisinées ou cuisinées il y a
-  // longtemps — la pénalité de fraîcheur domine largement les deux autres critères,
-  // et s'estompe progressivement au fil des jours (voir RECENCY_WINDOW_DAYS).
+  // Le score combine : regroupement des ingrédients coûteux, variété des féculents
+  // et des protéines, et surtout priorité aux recettes jamais cuisinées ou cuisinées
+  // il y a longtemps (voir RECENCY_WINDOW_DAYS).
   while(selected.length < mealsCount && available.length > 0){
     const pickR = pickNextWeighted(available, selected, daysSinceMap);
     selected.push(pickR);
     available = available.filter(r => r.id !== pickR.id);
   }
-  ensureProteinVariety(selected, available.concat(allRecipes));
-  // si la saison n'a pas assez de recettes, on complète avec le reste de la base (toutes saisons confondues) pour ne pas bloquer l'utilisateur
+  if(selected.length > keep.length) ensureProteinVariety(selected, available.concat(allRecipes));
+  // Pas assez de recettes de saison : on complète avec le reste de la base, en
+  // commençant par les recettes cuisinées il y a le plus longtemps.
   if(selected.length < mealsCount){
     let fallback = shuffle(allRecipes.filter(r => r.active !== false && !selected.find(s=>s.id===r.id)));
-    fallback.sort((a,b) => recencyPenalty(b.id, daysSinceMap) - recencyPenalty(a.id, daysSinceMap));
+    fallback.sort((a,b) => recencyPenalty(a.id, daysSinceMap) - recencyPenalty(b.id, daysSinceMap));
     while(selected.length < mealsCount && fallback.length > 0){
       selected.push(fallback.shift());
     }
   }
 
-  currentWeek = selected;
-  weekServings = selected.map(()=>1);
+  // Les recettes verrouillées gardent leur place (et leurs portions) quand c'est possible
+  const total = selected.length;
+  const slots = new Array(total).fill(null), sv = new Array(total).fill(1);
+  const xById = new Map(keep.map(k=>[k.r.id, k.x]));
+  keep.forEach(k=>{ if(k.i < total && !slots[k.i]){ slots[k.i] = k.r; sv[k.i] = k.x; } });
+  let j = 0;
+  selected.filter(r => !slots.includes(r)).forEach(r=>{
+    while(slots[j]) j++;
+    slots[j] = r; sv[j] = xById.get(r.id) || 1;
+  });
+
+  currentWeek = slots;
+  weekServings = sv;
   checkedItems.clear();
   persistChecks();
   persistWeek();
-  recordWeekHistory(selected);
+  recordWeekHistory(selected.filter(r => !keepIds.has(r.id)));
   renderWeek();
   renderShoppingList();
-  toast("Nouvelle semaine générée 🎉");
+  toast(keep.length ? `Nouvelle semaine générée 🎉 (${keep.length} recette${keep.length>1?"s":""} gardée${keep.length>1?"s":""})` : "Nouvelle semaine générée 🎉");
 }
 
 // Ajuste la semaine en cours au nouveau nombre de repas sans tout retirer :
@@ -2145,7 +2308,7 @@ function growWeek(newCount){
   if(added.length < toAdd){
     const combinedIds = currentWeek.concat(added).map(r=>r.id);
     let fallback = shuffle(allRecipes.filter(r => r.active !== false && !combinedIds.includes(r.id)));
-    fallback.sort((a,b) => recencyPenalty(b.id, daysSinceMap) - recencyPenalty(a.id, daysSinceMap));
+    fallback.sort((a,b) => recencyPenalty(a.id, daysSinceMap) - recencyPenalty(b.id, daysSinceMap));
     while(added.length < toAdd && fallback.length > 0){
       added.push(fallback.shift());
     }
@@ -2232,6 +2395,10 @@ document.getElementById("btnRemoveMealLast").addEventListener("click", ()=>{
 document.getElementById("btnCancelRemoveMeal").addEventListener("click", ()=> closeRemoveMealModal(true));
 
 function rerollOne(index){
+  if(currentWeek[index] && lockedIds.has(currentWeek[index].id)){
+    toast("Recette verrouillée 🔒 — déverrouille-la pour la remplacer", "err");
+    return;
+  }
   const excludeIds = currentWeek.filter(Boolean).map(r=>r.id);
   const pool = getSeasonalPool(excludeIds);
   if(pool.length === 0){
@@ -2254,7 +2421,12 @@ function rerollOne(index){
    PERSISTANCE SEMAINE
    ============================================================ */
 async function persistWeek(){
-  await storageSetRaw(LS_WEEK, JSON.stringify(currentWeek.map((r,i)=>({ id:r.id, x: weekServings[i]||1 }))));
+  lockedIds.forEach(id=>{ if(!currentWeek.some(r=>r && r.id===id)) lockedIds.delete(id); });
+  await storageSetRaw(LS_WEEK, JSON.stringify(currentWeek.map((r,i)=>{
+    const e = { id:r.id, x: weekServings[i]||1 };
+    if(lockedIds.has(r.id)) e.l = 1;
+    return e;
+  })));
 }
 // Marque une ou plusieurs recettes comme "vues aujourd'hui" dans l'historique
 // léger, puis sauvegarde. On élague au passage les entrées trop anciennes
@@ -2286,9 +2458,10 @@ async function restoreWeek(){
       const entries = isLegacy ? saved.map(id=>({id, x:1})) : saved;
       const restored = [];
       const servings = [];
+      lockedIds.clear();
       entries.forEach(entry=>{
         const recipe = allRecipes.find(r=>r.id===entry.id);
-        if(recipe){ restored.push(recipe); servings.push(entry.x || 1); }
+        if(recipe){ restored.push(recipe); servings.push(entry.x || 1); if(entry.l) lockedIds.add(recipe.id); }
       });
       if(restored.length){ currentWeek = restored; weekServings = servings; }
     }
@@ -2351,7 +2524,7 @@ function renderWeek(){
   }
   currentWeek.forEach((r, idx) => {
     const card = document.createElement("div");
-    card.className = "card";
+    card.className = "card" + (lockedIds.has(r.id) ? " is-locked" : "");
     card.setAttribute("draggable", "true");
     card.dataset.recipeId = r.id;
     const mult = weekServings[idx] || 1;
@@ -2364,6 +2537,7 @@ function renderWeek(){
             ${r.thermomix ? `<span class="tag-thermo" title="Recette Thermomix">🌀</span>` : ""}
             <button class="reroll-btn" title="Relancer le tirage pour cette recette" data-idx="${idx}">↻</button>
             <button type="button" class="place-btn" data-id="${r.id}" title="Placer sur le calendrier">📅 Placer</button>
+            <button type="button" class="lock-btn${lockedIds.has(r.id) ? " on" : ""}" data-id="${r.id}" title="Garder cette recette au prochain tirage" aria-pressed="${lockedIds.has(r.id)}">${lockedIds.has(r.id) ? "🔒" : "🔓"}</button>
           </div>
           <div class="body">
             <h3>${r.title}</h3>
@@ -2405,7 +2579,7 @@ function renderWeek(){
 
     // flip on click (except on buttons)
     card.addEventListener("click", (e)=>{
-      if(e.target.closest(".reroll-btn") || e.target.closest(".back-btn") || e.target.closest(".cook-btn") || e.target.closest(".cook-start") || e.target.closest(".notes-box") || e.target.closest(".servings-btn")) return;
+      if(e.target.closest(".reroll-btn") || e.target.closest(".lock-btn") || e.target.closest(".back-btn") || e.target.closest(".cook-btn") || e.target.closest(".cook-start") || e.target.closest(".notes-box") || e.target.closest(".servings-btn")) return;
       if(card.classList.contains("flipped")) closeFlippedCard(card);
       else openFlippedCard(card);
     });
@@ -2434,6 +2608,19 @@ function renderWeek(){
     });
   });
 
+  grid.querySelectorAll(".lock-btn").forEach(btn=>{
+    btn.addEventListener("click", (e)=>{
+      e.stopPropagation();
+      const id = btn.dataset.id, on = !lockedIds.has(id);
+      if(on) lockedIds.add(id); else lockedIds.delete(id);
+      btn.classList.toggle("on", on);
+      btn.textContent = on ? "🔒" : "🔓";
+      btn.setAttribute("aria-pressed", on);
+      const card = btn.closest(".card"); if(card) card.classList.toggle("is-locked", on);
+      persistWeek();
+      toast(on ? "Recette verrouillée : elle sera gardée au prochain tirage" : "Recette déverrouillée");
+    });
+  });
   grid.querySelectorAll(".reroll-btn").forEach(btn=>{
     btn.addEventListener("click", (e)=>{
       e.stopPropagation();
@@ -4415,17 +4602,35 @@ function formatStepsText(raw){
   const text = raw.trim();
   if(!text) return [];
 
-  const numberMatches = text.match(/\d{1,2}\s*[.)]\s*\S/g) || [];
+  // 1) Numérotation en début de ligne ("1. ...", "2) ...") : découpage fiable + tri par numéro.
+  //    On ne regarde QUE les débuts de ligne : un "vitesse 1. Ajouter" ou "3-4 cm. Puis" au milieu
+  //    d'une étape n'est pas une numérotation (avant, ça coupait et mélangeait les étapes).
+  const lineNumbered = text.match(/^\s*\d{1,2}\s*[.)]\s*\S/gm) || [];
+  const nonEmptyLines = text.split("\n").filter(l=>l.trim());
   let rawChunks;
 
-  if(numberMatches.length >= 2){
-    // Numérotation détectée dans le texte : c'est le découpage le plus fiable,
-    // et il permet aussi de trier les étapes par ordre croissant ensuite.
-    rawChunks = text.split(/(?=\d{1,2}\s*[.)]\s*\S)/);
-  }else if(text.includes("\n") && text.split("\n").filter(l=>l.trim()).length > 1){
-    rawChunks = text.split("\n");
+  if(lineNumbered.length >= 2){
+    rawChunks = text.split(/\n(?=\s*\d{1,2}\s*[.)]\s*\S)/);
+  }else if(nonEmptyLines.length > 1){
+    rawChunks = nonEmptyLines;   // une étape par ligne, telle quelle
   }else{
-    rawChunks = text.split(/(?<=[.!?])\s+(?=[A-ZÀ-Ý])/);
+    // Texte sur une seule ligne : numérotation "1. ... 2. ... 3. ..." acceptée seulement si elle
+    // se suit (1, 2, 3...) et ne suit pas une vitesse Thermomix ("vitesse 1.").
+    const cuts = [];
+    let expect = 1, m;
+    const re = /(?:^|\s)(\d{1,2})\s*[.)]\s+(?=\S)/g;
+    while((m = re.exec(text))){
+      const before = text.slice(Math.max(0, m.index - 12), m.index);
+      if(/(vitesse|vit\.?|sens inverse|\/)\s*$/i.test(before)) continue;
+      if(parseInt(m[1], 10) === expect){ cuts.push(m.index + (m[0].match(/^\s/) ? 1 : 0)); expect++; }
+    }
+    if(cuts.length >= 2){
+      rawChunks = [];
+      cuts.forEach((c,i)=> rawChunks.push(text.slice(c, i+1 < cuts.length ? cuts[i+1] : undefined)));
+      if(cuts[0] > 0) rawChunks.unshift(text.slice(0, cuts[0]));
+    }else{
+      rawChunks = text.split(/(?<=[.!?])\s+(?=[A-ZÀ-Ý])/);
+    }
   }
 
   const parsed = rawChunks
@@ -5059,6 +5264,20 @@ function renderLibrary(){
   }
 
   list.innerHTML = "";
+  if(window.__PHONE && !q && !seasonFilter && !catFilter && !favOnly){
+    window.__libLimit = window.__libLimit || 30;
+    if(items.length > window.__libLimit){
+      const hidden = items.length - window.__libLimit;
+      items = items.slice(0, window.__libLimit);
+      Promise.resolve().then(()=>{
+        const more = document.createElement("button");
+        more.type = "button"; more.className = "lib-more";
+        more.textContent = "Afficher " + Math.min(30, hidden) + " recettes de plus (" + hidden + " restantes)";
+        more.addEventListener("click", ()=>{ window.__libLimit += 30; renderLibrary(); });
+        list.appendChild(more);
+      });
+    }
+  }
   items.forEach(r=>{
     const isActive = r.active !== false;
     const row = document.createElement("div");
@@ -5792,7 +6011,7 @@ var KEYS = [LS_RECIPES, LS_FAVORITES, LS_WEEK, LS_CHECKS, LS_RAYON_OVERRIDES, LS
 var KEYSET = {}; KEYS.forEach(function(k){ KEYSET[k] = 1; });
 var API = "https://api.github.com";
 var origSet = window.storageSetRaw, origGet = window.storageGetRaw;
-var POLL_MS = 120000, PUSH_DEBOUNCE = 4000, FILE_DEBOUNCE = 15000, CHUNK_LIMIT = 600000;
+var POLL_MS = (window.__PHONE ? 300000 : 120000), PUSH_DEBOUNCE = 4000, FILE_DEBOUNCE = 15000, CHUNK_LIMIT = 600000;
 
 /* ---------- état local (propre à cet appareil) ---------- */
 function loadState(){
