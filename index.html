@@ -861,7 +861,18 @@ footer.appfoot{margin-top:80px;}
 .bilan-empty{margin:22px 24px 0; text-align:center; color:var(--ink-soft); line-height:1.5; font-size:14px;}
 @media (max-width:520px){ .bilan-grid{grid-template-columns:repeat(2,1fr);} .bb-l{width:84px;} }
 
+/* ---------- articles libres ---------- */
+#extraBox{margin-bottom:18px;} #extraBox h3{margin:0 0 8px;}
+.extra-add{display:flex; gap:8px;} .extra-add input{flex:1; min-width:0; padding:9px 12px; font:inherit; font-size:16px; border:1px solid var(--line); border-radius:10px; background:var(--surface); color:var(--ink);}
+#extraList{list-style:none; margin:8px 0; padding:0;} #extraList li{display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--line);}
+#extraList label{flex:1; display:flex; gap:10px; align-items:center; padding:9px 0;} #extraList li.done span{text-decoration:line-through; opacity:.5;}
+#extraBox li button, .extra-chip button{border:none; background:none; color:var(--ink-soft); cursor:pointer; padding:8px 10px;}
+#extraUsual{display:flex; flex-wrap:wrap; gap:6px; align-items:center; font-size:13px; color:var(--ink-soft);}
+.extra-chip{border:1px solid var(--line); border-radius:999px;}
+@media print{.extra-add, #extraUsual, #extraList button{display:none !important;}}
+
 /* ---------- portions : stepper libre (1 à 12 personnes) ---------- */
+.front-servings{margin:10px 0 8px; cursor:default;}
 .servings-stepper{display:flex; align-items:center; gap:4px; background:var(--paper-alt); border-radius:999px; padding:3px;}
 .servings-stepper .servings-btn{width:32px; height:32px; padding:0; border-radius:50%; border:none; background:#fff; color:var(--pine); font-size:18px; font-weight:700; line-height:1; display:flex; align-items:center; justify-content:center; box-shadow:0 1px 3px rgba(30,36,32,.15); cursor:pointer;}
 .servings-stepper .servings-btn:hover:not(:disabled){background:var(--sage);}
@@ -1356,7 +1367,14 @@ html[data-theme="dark"] #cookHfBtn.hf-on{color:#0a0a0a}
         </div>
       </div>
       <div class="fridge-bar" id="fridgeBar" style="display:none"></div>
-      <div class="shop-pane active" id="shopPaneTotal"><div id="shopList"></div></div>
+      <div class="shop-pane active" id="shopPaneTotal">
+        <div id="extraBox">
+          <h3>Mes articles</h3>
+          <div class="extra-add"><input type="text" id="extraInput" placeholder="Café, lessive, pain…" aria-label="Article à ajouter"><button type="button" class="btn btn-secondary btn-sm" id="extraAdd">Ajouter</button></div>
+          <ul id="extraList"></ul>
+          <div id="extraUsual"></div>
+        </div>
+        <div id="shopList"></div></div>
       <div class="shop-pane" id="shopPaneByRecipe"><div id="shopByRecipe"></div></div>
     </div>
   </section>
@@ -2120,10 +2138,26 @@ const currentSeason = getSeason();
 /* ============================================================
    ALGORITHME DE TIRAGE INTELLIGENT
    ============================================================ */
+// Mois de saison des légumes frais (France). Les conserves, surgelés, coulis, etc. sont ignorés.
+const VEG_MONTHS = [
+  [/tomate/i,[6,7,8,9,10]], [/courgette(?!s? *s[ée]ch)/i,[6,7,8,9]], [/aubergine/i,[6,7,8,9,10]],
+  [/poivron/i,[6,7,8,9,10]], [/concombre/i,[5,6,7,8,9]], [/haricots? verts?/i,[6,7,8,9,10]],
+  [/petits? pois/i,[5,6,7]], [/radis/i,[3,4,5,6,7,8,9]], [/brocoli/i,[6,7,8,9,10,11]],
+  [/chou[- ]fleur/i,[9,10,11,12,1,2,3,4]], [/chou (rouge|blanc|vert)/i,[9,10,11,12,1,2,3]],
+  [/butternut|potimarron|potiron/i,[9,10,11,12,1,2]], [/poireau/i,[9,10,11,12,1,2,3,4]],
+  [/navet/i,[10,11,12,1,2,3,4]], [/panais/i,[10,11,12,1,2,3]], [/[ée]pinard/i,[9,10,11,12,1,2,3,4,5]]
+];
+const VEG_PRESERVED = /concentr|coulis|pulpe|concass|pel[ée]e|s[ée]ch|confit|marin|graines|surgel|conserve|bo[iî]te|bocal|ravioli|sauce|ketchup/i;
+function inSeasonVeg(r){
+  const month = new Date().getMonth() + 1;
+  return r.ingredients.every(i => VEG_PRESERVED.test(i.name) || VEG_MONTHS.every(([re, months]) => !re.test(i.name) || months.includes(month)));
+}
+
 function getSeasonalPool(excludeIds=[]){
   return allRecipes.filter(r =>
     r.active !== false &&
     (r.season.includes(currentSeason) || r.season.includes("toutes")) &&
+    inSeasonVeg(r) &&
     !excludeIds.includes(r.id)
   );
 }
@@ -2244,12 +2278,12 @@ function drawWeek(){
     selected.push(pickR);
     available = available.filter(r => r.id !== pickR.id);
   }
-  if(selected.length > keep.length) ensureProteinVariety(selected, available.concat(allRecipes));
+  if(selected.length > keep.length) ensureProteinVariety(selected, available.concat(allRecipes.filter(inSeasonVeg)));
   // Pas assez de recettes de saison : on complète avec le reste de la base, en
   // commençant par les recettes cuisinées il y a le plus longtemps.
   if(selected.length < mealsCount){
     let fallback = shuffle(allRecipes.filter(r => r.active !== false && !selected.find(s=>s.id===r.id)));
-    fallback.sort((a,b) => recencyPenalty(a.id, daysSinceMap) - recencyPenalty(b.id, daysSinceMap));
+    fallback.sort((a,b) => (inSeasonVeg(b) - inSeasonVeg(a)) || recencyPenalty(a.id, daysSinceMap) - recencyPenalty(b.id, daysSinceMap));
     while(selected.length < mealsCount && fallback.length > 0){
       selected.push(fallback.shift());
     }
@@ -2308,7 +2342,7 @@ function growWeek(newCount){
   if(added.length < toAdd){
     const combinedIds = currentWeek.concat(added).map(r=>r.id);
     let fallback = shuffle(allRecipes.filter(r => r.active !== false && !combinedIds.includes(r.id)));
-    fallback.sort((a,b) => recencyPenalty(a.id, daysSinceMap) - recencyPenalty(b.id, daysSinceMap));
+    fallback.sort((a,b) => (inSeasonVeg(b) - inSeasonVeg(a)) || recencyPenalty(a.id, daysSinceMap) - recencyPenalty(b.id, daysSinceMap));
     while(added.length < toAdd && fallback.length > 0){
       added.push(fallback.shift());
     }
@@ -2546,6 +2580,14 @@ function renderWeek(){
               <span>🍽 ${r.tempsTable}</span>
               <span class="note-chips" style="display:contents">${noteChip(r)}</span>
             </div>
+            <div class="servings-row front-servings">
+            <span class="servings-label">Pour</span>
+            <div class="servings-stepper">
+              <button type="button" class="servings-btn" aria-label="Moins de portions" data-idx="${idx}" data-mult="${mult-0.5}" ${mult<=0.5?"disabled":""}>−</button>
+              <span class="servings-val"><b>${Math.round(mult*2)}</b> pers.</span>
+              <button type="button" class="servings-btn" aria-label="Plus de portions" data-idx="${idx}" data-mult="${mult+0.5}" ${mult>=6?"disabled":""}>+</button>
+            </div>
+          </div>
             <div class="flip-hint">Voir la recette →</div>
           </div>
         </div>
@@ -2579,7 +2621,7 @@ function renderWeek(){
 
     // flip on click (except on buttons)
     card.addEventListener("click", (e)=>{
-      if(e.target.closest(".reroll-btn") || e.target.closest(".lock-btn") || e.target.closest(".back-btn") || e.target.closest(".cook-btn") || e.target.closest(".cook-start") || e.target.closest(".notes-box") || e.target.closest(".servings-btn")) return;
+      if(e.target.closest(".front-servings") || e.target.closest(".reroll-btn") || e.target.closest(".lock-btn") || e.target.closest(".back-btn") || e.target.closest(".cook-btn") || e.target.closest(".cook-start") || e.target.closest(".notes-box") || e.target.closest(".servings-btn")) return;
       if(card.classList.contains("flipped")) closeFlippedCard(card);
       else openFlippedCard(card);
     });
@@ -2598,13 +2640,14 @@ function renderWeek(){
       const idx = parseInt(btn.dataset.idx);
       const mult = parseFloat(btn.dataset.mult);
       if(weekServings[idx] === mult || mult < 0.5 || mult > 6) return;
+      const fromBack = !!btn.closest(".face.back");
       weekServings[idx] = mult;
       persistWeek();
       renderWeek();
       renderShoppingList();
       // on ré-ouvre la carte concernée en mode "recette" après le ré-affichage
       const cards = grid.querySelectorAll(".card");
-      if(cards[idx]) openFlippedCard(cards[idx]);
+      if(fromBack && cards[idx]) openFlippedCard(cards[idx]);
     });
   });
 
@@ -4024,8 +4067,43 @@ document.addEventListener("keydown", (e)=>{
 })();
 
 /* ---------- 4) Partager la liste de courses ---------- */
+const LS_EXTRAS = "carnet_articles_v1";
+let extras = []; // {n: nom, on: dans la liste, done: coché}
+function saveExtras(){ storageSetRaw(LS_EXTRAS, JSON.stringify(extras)); renderExtras(); }
+function addExtra(name){
+  const n = name.trim(); if(!n) return;
+  const found = extras.find(x => x.n.toLowerCase() === n.toLowerCase());
+  if(found){ found.on = true; found.done = false; } else extras.push({ n, on:true, done:false });
+  saveExtras();
+}
+function renderExtras(){
+  document.getElementById("extraList").innerHTML = extras.map((x,i) => !x.on ? "" :
+    `<li class="${x.done ? "done" : ""}"><label><input type="checkbox" data-i="${i}" ${x.done ? "checked" : ""}> <span>${esc(x.n)}</span></label><button type="button" data-off="${i}" aria-label="Retirer ${esc(x.n)}">✕</button></li>`).join("");
+  const off = extras.map((x,i) => x.on ? "" : `<span class="extra-chip"><button type="button" data-on="${i}">+ ${esc(x.n)}</button><button type="button" data-del="${i}" aria-label="Oublier ${esc(x.n)}">✕</button></span>`).join("");
+  document.getElementById("extraUsual").innerHTML = off ? `<span>Mes habituels</span>${off}` : "";
+}
+(function(){
+  const box = document.getElementById("extraBox"), input = document.getElementById("extraInput");
+  const add = ()=>{ addExtra(input.value); input.value = ""; input.focus(); };
+  document.getElementById("extraAdd").addEventListener("click", add);
+  input.addEventListener("keydown", e=>{ if(e.key === "Enter"){ e.preventDefault(); add(); } });
+  box.addEventListener("change", e=>{ const i = e.target.dataset.i; if(i === undefined) return; extras[i].done = e.target.checked; saveExtras(); });
+  box.addEventListener("click", e=>{
+    const d = e.target.dataset;
+    if(d.off !== undefined){ extras[d.off].on = false; extras[d.off].done = false; }
+    else if(d.on !== undefined){ extras[d.on].on = true; }
+    else if(d.del !== undefined){ extras.splice(d.del, 1); }
+    else return;
+    saveExtras();
+  });
+})();
+function extrasText(){
+  const l = extras.filter(x => x.on && !x.done);
+  return l.length ? "🧺 Mes articles\n" + l.map(x => "• " + x.n).join("\n") : "";
+}
+
 function shoppingListText(){
-  if(currentWeek.length === 0) return "";
+  if(currentWeek.length === 0) return extrasText();
   const model = buildShopModel();
   let text = "🛒 Liste de courses\n\n", any = false;
   RAYONS.forEach(rayon=>{
@@ -4036,7 +4114,7 @@ function shoppingListText(){
     items.forEach(i=>{ const q = fmtAmounts(i.amounts); text += `• ${i.label}${q ? " : " + q : ""}\n`; });
     text += "\n";
   });
-  return any ? text.trim() : "";
+  return [any ? text.trim() : "", extrasText()].filter(Boolean).join("\n\n");
 }
 function openShareMenu(btn){
   closeRayonMenu();
@@ -4135,27 +4213,10 @@ document.getElementById("btnResetChecks").addEventListener("click", ()=>{
 });
 
 document.getElementById("btnCopyList").addEventListener("click", ()=>{
-  if(currentWeek.length === 0){ toast("Génère d'abord ta semaine", "err"); return; }
-  const model = buildShopModel();
-  let text = "🛒 Liste de courses\n\n";
-  let hasAny = false;
-  RAYONS.forEach(rayon=>{
-    const items = (model.byRayon[rayon] || []).filter(i => i.state !== "all" && !i.covered);
-    if(items.length===0) return;
-    hasAny = true;
-    text += `${rayonIcon(rayon)} ${rayon}\n`;
-    items.forEach(i=>{ const q = fmtAmounts(i.amounts); text += `• ${i.label}${q ? " : " + q : ""}\n`; });
-    text += "\n";
-  });
-  if(!hasAny){
-    toast("Tous les ingrédients sont cochés (déjà en stock) : rien à copier", "err");
-    return;
-  }
-  safeCopy(text).then(()=>{
-    toast("Liste copiée dans le presse-papiers 📋");
-  }).catch(()=>{
-    toast("Impossible de copier automatiquement", "err");
-  });
+  const text = shoppingListText();
+  if(!text){ toast("Rien à copier : la liste est vide ou tout est coché", "err"); return; }
+  safeCopy(text).then(()=> toast("Liste copiée dans le presse-papiers 📋"))
+    .catch(()=> toast("Impossible de copier automatiquement", "err"));
 });
 
 document.getElementById("btnPrintList").addEventListener("click", ()=>{
@@ -5628,6 +5689,8 @@ async function bootData(){
   try{ journal = JSON.parse((await storageGetRaw(LS_JOURNAL)) || "{}") || {}; }catch(e){ journal = {}; }
   try{ rayonOverrides = JSON.parse((await storageGetRaw(LS_RAYON_OVERRIDES)) || "{}") || {}; }catch(e){ rayonOverrides = {}; }
   mealsCount = parseInt(mealsRaw, 10) || 5;
+  try{ extras = JSON.parse((await storageGetRaw(LS_EXTRAS)) || "[]") || []; }catch(e){ extras = []; }
+  renderExtras();
   try{ weekHistory = historyRaw ? JSON.parse(historyRaw) : {}; }catch(e){ weekHistory = {}; }
 }
 
@@ -6007,7 +6070,7 @@ init();
    ============================================================ */
 var SKEY = "carnet_sync_v1";
 var KEYS = [LS_RECIPES, LS_FAVORITES, LS_WEEK, LS_CHECKS, LS_RAYON_OVERRIDES, LS_REMOVED_ITEMS, LS_CALENDAR,
-            LS_WEEK_HISTORY, LS_MEALS_COUNT, LS_FRIDGE, LS_JOURNAL, LS_DRAW_COUNTS, LS_NOTES];
+            LS_WEEK_HISTORY, LS_MEALS_COUNT, LS_FRIDGE, LS_JOURNAL, LS_DRAW_COUNTS, LS_NOTES, LS_EXTRAS];
 var KEYSET = {}; KEYS.forEach(function(k){ KEYSET[k] = 1; });
 var API = "https://api.github.com";
 var origSet = window.storageSetRaw, origGet = window.storageGetRaw;
